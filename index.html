@@ -62,9 +62,13 @@ th{background:#f3f7fb}
 <div class="container" id="authArea">
   <h3 class="center-title">Register / Login</h3>
   <div class="row" style="justify-content:center;align-items:center">
-    <input id="userName" placeholder="Username (unique)" style="min-width:260px"/>
-    <input id="userPass" placeholder="Password" type="password" style="min-width:200px"/>
+    <input id="userName" placeholder="Name" style="min-width:220px"/>
+    <input id="studentRegNo" placeholder="Registration Number (students)" style="min-width:200px"/>
+    <input id="userPass" placeholder="Password (admin/teacher)" type="password" style="min-width:200px"/>
     <select id="userRole"><option value="student">Student</option><option value="teacher">Teacher</option><option value="admin">Admin</option></select>
+    <select id="regClass"><option value="">Class (for student register)</option><option>Form1</option><option>Form2</option><option>Form3</option><option>Form4</option></select>
+    <select id="regYear"><option value="">Year</option></select>
+    <input id="regPhone" placeholder="Phone e.g. 2659xxxxxxx" style="min-width:200px"/>
     <button id="btnRegister" class="small">Register</button>
     <button id="btnLogin" class="small">Login</button>
   </div>
@@ -103,6 +107,56 @@ th{background:#f3f7fb}
     <button id="btnExportStats" class="small">Subject Stats</button>
     <button id="btnViewer" class="small">Viewer</button>
     <button id="btnExportAllPDF" class="small">Export All PDFs</button>
+  </div>
+
+  <!-- Admin: Fees & Invoicing -->
+  <div id="feesAdmin" class="hidden" style="margin-top:16px">
+    <h3>Fees (Admin)</h3>
+    <div class="row">
+      <label>Class</label>
+      <select id="feeClass"><option>Form1</option><option>Form2</option><option>Form3</option><option>Form4</option></select>
+      <label>Year</label>
+      <select id="feeYear"></select>
+      <label>Term</label>
+      <select id="feeTerm"><option>Term1</option><option>Term2</option><option>Term3</option></select>
+      <label>Amount (MWK)</label>
+      <input id="feeAmount" placeholder="e.g. 250000" style="width:140px"/>
+      <label>Installments</label>
+      <select id="feeInstallments"><option value="2">2</option><option value="4">4</option></select>
+      <button id="btnSaveFee" class="small">Save Term Fee</button>
+    </div>
+    <div class="row" style="margin-top:8px">
+      <button id="btnGenerateInvoices" class="small">Generate Invoices For Term</button>
+      <button id="btnRefreshPaidUnpaid" class="small">Refresh Paid/Unpaid</button>
+    </div>
+    <div class="row" style="margin-top:8px">
+      <input id="payRegNo" placeholder="Reg No" style="width:160px"/>
+      <input id="payAmount" placeholder="Amount MWK" style="width:140px"/>
+      <input id="payRef" placeholder="Txn Ref" style="width:160px"/>
+      <select id="payMethod"><option value="bank">Bank</option><option value="manual">Manual</option></select>
+      <button id="btnRecordPayment" class="small">Record Payment</button>
+    </div>
+    <div style="margin-top:10px" class="table-scroll">
+      <div><strong>Paid</strong></div>
+      <table id="paidTable" style="min-width:800px"><thead><tr><th>#</th><th>Reg No</th><th>Name</th><th>Class</th><th>Year</th><th>Term</th><th>Status</th><th>Paid</th><th>Total</th></tr></thead><tbody></tbody></table>
+      <div style="margin-top:10px"><strong>Unpaid / Partial</strong></div>
+      <table id="unpaidTable" style="min-width:800px"><thead><tr><th>#</th><th>Reg No</th><th>Name</th><th>Class</th><th>Year</th><th>Term</th><th>Status</th><th>Paid</th><th>Total</th></tr></thead><tbody></tbody></table>
+    </div>
+  </div>
+
+  <!-- Student: Fees Dashboard -->
+  <div id="feesStudent" class="hidden" style="margin-top:16px">
+    <h3>My Fees</h3>
+    <div class="stat-row">
+      <div class="stat-card" id="fee_status">Status<br><strong>-</strong></div>
+      <div class="stat-card" id="fee_total">Total (MWK)<br><strong>0</strong></div>
+      <div class="stat-card" id="fee_paid">Paid (MWK)<br><strong>0</strong></div>
+      <div class="stat-card" id="fee_balance">Balance (MWK)<br><strong>0</strong></div>
+      <div class="stat-card" id="fee_installments">Installments<br><strong>0</strong></div>
+    </div>
+    <div style="margin-top:8px">
+      <button id="btnDownloadInvoice" class="small">Download Invoice (PDF)</button>
+    </div>
   </div>
 
   <div style="margin-top:12px">
@@ -207,6 +261,7 @@ const SUPABASE_URL = 'https://zyklccizjaticmtojhfx.supabase.co';
 const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inp5a2xjY2l6amF0aWNtdG9qaGZ4Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjAwOTE3ODQsImV4cCI6MjA3NTY2Nzc4NH0.FKRx_RnY6hMB-hsqs29hB71a_ZmG5vocSUdHT-m2fOg';
 
 const supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+const SMS_WEBHOOK_URL = '';
 
 /* Constants */
 const SUBJECTS = ['eng','phy','agr','bio','che','chi','geo','mat','soc','his','bk'];
@@ -224,6 +279,9 @@ let uploading = false;
 let statsChartInstance = null;
 let countdownIntervalId = null;
 
+/* currency */
+function formatMWK(v){ const n = Number(v||0); return n.toLocaleString(undefined,{ minimumFractionDigits:2, maximumFractionDigits:2 }); }
+
 /* short helpers */
 const $ = id => document.getElementById(id);
 function nowISO(){ return new Date().toISOString(); }
@@ -235,38 +293,69 @@ $('btnRegister').addEventListener('click', async ()=>{
   const name = $('userName').value.trim();
   const pass = $('userPass').value;
   const role = $('userRole').value;
-  if(!name || !pass){ alert('Enter username and password'); return; }
+  const regClass = $('regClass').value;
+  const regYear = $('regYear').value;
+  const phone = $('regPhone').value.trim();
+  if(!name){ alert('Enter name'); return; }
   try{
     const { data:existing } = await supabase.from('profiles').select('*').or(`name.eq.${name},email.eq.${name}`).limit(1).maybeSingle();
     if(existing){ alert('User already exists'); return; }
-    await supabase.from('profiles').insert([{ name, password: pass, role, school:'', class:'', year:'', term:'', created_at: nowISO() }]);
-    alert('Registered. You can now login.');
+    if(role==='student'){
+      if(!regClass || !regYear){ alert('Select class and year'); return; }
+      const regNo = await generateRegistrationNumber(regYear, regClass);
+      await supabase.from('profiles').insert([{ name, password: null, role, school:'', class:regClass, year:regYear, term:'', registration_number: regNo, phone, created_at: nowISO() }]);
+      alert(`Registered. Your Registration Number: ${regNo}`);
+    } else {
+      if(!pass){ alert('Enter password'); return; }
+      await supabase.from('profiles').insert([{ name, password: pass, role, school:'', class:'', year:'', term:'', created_at: nowISO() }]);
+      alert('Registered. You can now login.');
+    }
   }catch(e){ console.error(e); alert('Register failed: '+e.message); }
 });
 
 $('btnLogin').addEventListener('click', async ()=>{
+  const role = $('userRole').value;
   const name = $('userName').value.trim();
   const pass = $('userPass').value;
-  if(!name || !pass){ alert('Enter username and password'); return; }
-  try{
-    const { data } = await supabase.from('profiles').select('*').or(`name.eq.${name},email.eq.${name}`).limit(1).maybeSingle();
-    if(!data){ alert('User not found'); return; }
-    const remotePass = data.password;
-    if(remotePass !== undefined && remotePass !== null){
-      if(pass !== remotePass){ alert('Incorrect password'); return; }
-    } else {
-      if(pass !== DEFAULT_PASSWORD){ alert('Incorrect password (default password used)'); return; }
-    }
-    currentProfile = data; try{ localStorage.setItem(AUTH_STORE, JSON.stringify(currentProfile)); }catch(_){ }
-    settings = (await supabase.from('settings').select('*').limit(1).maybeSingle()).data || { school:'[School]', address:'', subscription_period:'30', started_at: nowISO(), reactivation_key: REACTIVATE_KEY };
-    $('schoolTitle').textContent = settings.school || '[School Name]';
-    $('schoolAddress').textContent = settings.address || '[School Address]';
-    $('authArea').classList.add('hidden'); $('app').classList.remove('hidden'); $('btnLogout').classList.remove('hidden');
-    $('roleBadge').textContent = `Role: ${currentProfile.role || 'user'}`;
-    startCountdown();
-    initYearOptions();
-    if(currentProfile.role === 'student'){ renderStudentOwnRecords(); } else { loadDataForSelection(); }
-  }catch(e){ console.error(e); alert('Login failed: '+e.message); }
+  const regNo = $('studentRegNo').value.trim();
+  if(role==='student'){
+    if(!name || !regNo){ alert('Enter name and registration number'); return; }
+    try{
+      const { data } = await supabase.from('profiles').select('*').eq('registration_number', regNo).eq('name', name).limit(1).maybeSingle();
+      if(!data){ alert('Student not found'); return; }
+      currentProfile = data; try{ localStorage.setItem(AUTH_STORE, JSON.stringify(currentProfile)); }catch(_){ }
+      settings = (await supabase.from('settings').select('*').limit(1).maybeSingle()).data || { school:'[School]', address:'', subscription_period:'30', started_at: nowISO(), reactivation_key: REACTIVATE_KEY };
+      $('schoolTitle').textContent = settings.school || '[School Name]';
+      $('schoolAddress').textContent = settings.address || '[School Address]';
+      $('authArea').classList.add('hidden'); $('app').classList.remove('hidden'); $('btnLogout').classList.remove('hidden');
+      $('roleBadge').textContent = `Role: ${currentProfile.role || 'user'}`;
+      $('countdown').style.display = 'none';
+      initYearOptions(); initFeeYearOptions();
+      if(currentProfile.role === 'student'){ $('feesStudent').classList.remove('hidden'); $('feesAdmin').classList.add('hidden'); renderStudentOwnRecords(); renderStudentFees(); } else { loadDataForSelection(); }
+    }catch(e){ console.error(e); alert('Login failed: '+e.message); }
+  } else {
+    if(!name || !pass){ alert('Enter username and password'); return; }
+    try{
+      const { data } = await supabase.from('profiles').select('*').or(`name.eq.${name},email.eq.${name}`).limit(1).maybeSingle();
+      if(!data){ alert('User not found'); return; }
+      const remotePass = data.password;
+      if(remotePass !== undefined && remotePass !== null){
+        if(pass !== remotePass){ alert('Incorrect password'); return; }
+      } else {
+        if(pass !== DEFAULT_PASSWORD){ alert('Incorrect password (default password used)'); return; }
+      }
+      currentProfile = data; try{ localStorage.setItem(AUTH_STORE, JSON.stringify(currentProfile)); }catch(_){ }
+      settings = (await supabase.from('settings').select('*').limit(1).maybeSingle()).data || { school:'[School]', address:'', subscription_period:'30', started_at: nowISO(), reactivation_key: REACTIVATE_KEY };
+      $('schoolTitle').textContent = settings.school || '[School Name]';
+      $('schoolAddress').textContent = settings.address || '[School Address]';
+      $('authArea').classList.add('hidden'); $('app').classList.remove('hidden'); $('btnLogout').classList.remove('hidden');
+      $('roleBadge').textContent = `Role: ${currentProfile.role || 'user'}`;
+      $('countdown').style.display = '';
+      startCountdown();
+      initYearOptions(); initFeeYearOptions();
+      if(currentProfile.role === 'student'){ $('feesStudent').classList.remove('hidden'); $('feesAdmin').classList.add('hidden'); renderStudentOwnRecords(); renderStudentFees(); } else { $('feesAdmin').classList.remove('hidden'); $('feesStudent').classList.add('hidden'); loadDataForSelection(); refreshPaidUnpaid(); }
+    }catch(e){ console.error(e); alert('Login failed: '+e.message); }
+  }
 });
 
 $('btnLogout').addEventListener('click', ()=>{ currentProfile=null; try{ localStorage.removeItem(AUTH_STORE); }catch(_){} if(countdownIntervalId){ clearInterval(countdownIntervalId); countdownIntervalId=null; } $('app').classList.add('hidden'); $('viewer').classList.add('hidden'); $('authArea').classList.remove('hidden'); $('btnLogout').classList.add('hidden'); });
@@ -291,7 +380,13 @@ function initYearOptions(){
   for(let y=start;y<=end;y++){ const opt=document.createElement('option'); opt.value=String(y); opt.text=String(y); $('selYear').appendChild(opt); }
   $('selYear').value = String(new Date().getFullYear());
 }
-['selClass','selYear','selTerm'].forEach(id=>{ $(id).addEventListener('change', ()=> { if(currentProfile && currentProfile.role==='student') renderStudentOwnRecords(); else loadDataForSelection(); })});
+function initFeeYearOptions(){
+  const start=2024,end=2040; ['feeYear','regYear'].forEach(id=>{ if($(id)){ $(id).innerHTML=''; const def = document.createElement('option'); def.value=''; def.text='Year'; if(id==='feeYear'){} else { $(id).appendChild(def); } for(let y=start;y<=end;y++){ const opt=document.createElement('option'); opt.value=String(y); opt.text=String(y); $(id).appendChild(opt); } if(id==='feeYear'){ $(id).value = String(new Date().getFullYear()); } });
+}
+['selClass','selYear','selTerm'].forEach(id=>{ $(id).addEventListener('change', ()=> { if(currentProfile && currentProfile.role==='student'){ renderStudentOwnRecords(); renderStudentFees(); } else { loadDataForSelection(); } })});
+
+// Admin fee filters
+['feeClass','feeYear','feeTerm'].forEach(id=>{ if($(id)){ $(id).addEventListener('change', ()=>{ if(currentProfile && (currentProfile.role==='admin'||currentProfile.role==='teacher')) refreshPaidUnpaid(); }); }});
 
 /* --- Excel header matching helpers --- */
 function normalizeHdr(h){ return String(h||'').trim().toLowerCase().replace(/\s+/g,'').replace(/[^a-z0-9]/g,''); }
@@ -556,7 +651,7 @@ function buildReportHTML(student, key){
   const term = student._savedTerm || key?.split('__')[2] || $('selTerm').value || '';
   const title = `${year} ${classStr.toUpperCase()} ${term.toUpperCase()} EXAMINATION RESULTS`;
   const enrollCount = (localStore[`${classStr}__${year}__${term}`]||localStore[key]||[]).length;
-  const header = `<div style="text-align:center"><div style="font-weight:700;font-size:18px">${escapeHtml(school)}</div><div style="font-size:13px;margin-top:4px">${escapeHtml(addr)}</div><div style="margin-top:8px;font-weight:700">${title}</div></div><hr style="margin-top:10px"/><div style="margin-top:8px"><div><strong>Name of Student:</strong> ${escapeHtml(student.name)} &nbsp;&nbsp; <strong>Form:</strong> ${escapeHtml(classStr)} &nbsp;&nbsp; <strong>Sex:</strong> ${escapeHtml(student.sex)}</div><div style="margin-top:4px"><strong>Class Enrollment:</strong> ${enrollCount} &nbsp;&nbsp; <strong>Position:</strong> ${student._position||''} &nbsp;&nbsp; <strong>Term:</strong> ${escapeHtml(term)} &nbsp;&nbsp; <strong>Year:</strong> ${escapeHtml(year)}</div></div><hr style="margin-top:10px"/>`;
+  const header = `<div style="text-align:center"><div style="font-weight:700;font-size:18px">${escapeHtml(school)}</div><div style="font-size:13px;margin-top:4px">${escapeHtml(addr)}</div><div style="margin-top:8px;font-weight:700">${title}</div></div><hr style="margin-top:10px"/><div style="margin-top:8px"><div><strong>Name of Student:</strong> ${escapeHtml(student.name)} &nbsp;&nbsp; <strong>Form:</strong> ${escapeHtml(classStr)} &nbsp;&nbsp; <strong>Sex:</strong> ${escapeHtml(student.sex)} &nbsp;&nbsp; <strong>Position:</strong> ${student._position||''}</div><div style="margin-top:4px"><strong>Class Enrollment:</strong> ${enrollCount} &nbsp;&nbsp; <strong>Term:</strong> ${escapeHtml(term)} &nbsp;&nbsp; <strong>Year:</strong> ${escapeHtml(year)}</div></div><hr style="margin-top:10px"/>`;
   const order = ['eng','phy','agr','bio','che','chi','geo','mat','soc','his','bk'];
   let table = `<table style="width:100%;border-collapse:collapse;margin-top:8px;font-size:12px"><thead><tr><th style="border:1px solid #ccc;padding:6px">Subject</th><th style="border:1px solid #ccc;padding:6px">Total(100)</th><th style="border:1px solid #ccc;padding:6px">Grade</th><th style="border:1px solid #ccc;padding:6px">Position</th><th style="border:1px solid #ccc;padding:6px">Remarks</th></tr></thead><tbody>`;
   order.forEach(sub=>{ const mark = (student._marks && (student._marks[sub]!==null && student._marks[sub]!==undefined)) ? student._marks[sub] : 'AB'; table += `<tr><td style="border:1px solid #ccc;padding:6px;text-align:left">${escapeHtml(SUBJECT_LABELS[sub])}</td><td style="border:1px solid #ccc;padding:6px;text-align:center">${escapeHtml(String(mark))}</td><td style="border:1px solid #ccc;padding:6px;text-align:center">${escapeHtml(student[`${sub}_grd`]||'')}</td><td style="border:1px solid #ccc;padding:6px;text-align:center">${escapeHtml(String(student[`${sub}_pos`]||''))}</td><td style="border:1px solid #ccc;padding:6px;text-align:center">${escapeHtml(student[`${sub}_rmk`]||'')}</td></tr>`; });
@@ -667,9 +762,130 @@ async function loadDataForSelection(){
   computeKeyAndRender(key);
 }
 
+/* --- FEES & INVOICING --- */
+async function generateRegistrationNumber(year, cls){
+  const prefix = `${year}-${cls}-`;
+  const { data, error } = await supabase.from('profiles').select('registration_number').like('registration_number', `${prefix}%`);
+  if(error){ console.warn('regNo lookup', error.message); }
+  const nums = (data||[]).map(r=>{ const s=r.registration_number||''; const p=s.replace(prefix,''); const n=parseInt(p,10); return Number.isFinite(n)? n: 0; });
+  const next = (nums.length? Math.max(...nums): 0) + 1;
+  const seq = String(next).padStart(4,'0');
+  return `${prefix}${seq}`;
+}
+
+async function ensureInvoiceFor(studentProfile, cls, yr, term){
+  const { data:inv } = await supabase.from('invoices').select('*').eq('student_id', studentProfile.id).eq('class', cls).eq('year', yr).eq('term', term).limit(1).maybeSingle();
+  if(inv){ return inv; }
+  const tf = (await supabase.from('term_fees').select('*').eq('class', cls).eq('year', yr).eq('term', term).limit(1).maybeSingle()).data;
+  if(!tf){ return null; }
+  const invoiceNo = `INV-${yr}-${term}-${(studentProfile.registration_number||'').replace(/[^A-Za-z0-9]/g,'')}`;
+  const ins = await supabase.from('invoices').insert([{ student_id: studentProfile.id, registration_number: studentProfile.registration_number, class: cls, year: yr, term, amount_mwk: tf.amount_mwk, installments_count: tf.installments_count, invoice_no: invoiceNo }]).select('*').maybeSingle();
+  if(studentProfile.phone){ try{ await sendSms(studentProfile.phone, `Invoice ${invoiceNo}: MWK ${tf.amount_mwk} for ${cls} ${yr} ${term}`); }catch(_){ } }
+  return ins.data || null;
+}
+
+async function renderStudentFees(){
+  if(!currentProfile || currentProfile.role!=='student') return;
+  const cls = $('selClass').value, yr = $('selYear').value, term = $('selTerm').value;
+  const inv = await ensureInvoiceFor(currentProfile, cls, yr, term) || (await supabase.from('invoices').select('*').eq('student_id', currentProfile.id).eq('class', cls).eq('year', yr).eq('term', term).limit(1).maybeSingle()).data;
+  if(!inv){ $('fee_status').innerHTML = 'Status<br><strong>-</strong>'; $('fee_total').innerHTML = 'Total (MWK)<br><strong>0</strong>'; $('fee_paid').innerHTML = 'Paid (MWK)<br><strong>0</strong>'; $('fee_balance').innerHTML = 'Balance (MWK)<br><strong>0</strong>'; $('fee_installments').innerHTML = 'Installments<br><strong>0</strong>'; return; }
+  const bal = (Number(inv.amount_mwk||0) - Number(inv.amount_paid_mwk||0));
+  $('fee_status').innerHTML = `Status<br><strong>${inv.status.toUpperCase()}</strong>`;
+  $('fee_total').innerHTML = `Total (MWK)<br><strong>${formatMWK(inv.amount_mwk)}</strong>`;
+  $('fee_paid').innerHTML = `Paid (MWK)<br><strong>${formatMWK(inv.amount_paid_mwk)}</strong>`;
+  $('fee_balance').innerHTML = `Balance (MWK)<br><strong>${formatMWK(bal)}</strong>`;
+  $('fee_installments').innerHTML = `Installments<br><strong>${inv.installments_count}</strong>`;
+}
+
+async function saveTermFee(){
+  const cls = $('feeClass').value, yr = $('feeYear').value, term = $('feeTerm').value;
+  const amt = Number(($('feeAmount').value||'').toString().replace(/,/g,''));
+  const inst = Number($('feeInstallments').value||2);
+  if(!cls||!yr||!term||!amt){ alert('Enter class, year, term and amount'); return; }
+  await supabase.from('term_fees').upsert({ class:cls, year:yr, term, amount_mwk: amt, installments_count: inst });
+  alert('Term fee saved');
+}
+
+async function generateInvoicesForTerm(){
+  const cls = $('feeClass').value, yr = $('feeYear').value, term = $('feeTerm').value;
+  if(!cls||!yr||!term){ alert('Select class, year, term'); return; }
+  const tf = (await supabase.from('term_fees').select('*').eq('class', cls).eq('year', yr).eq('term', term).limit(1).maybeSingle()).data;
+  if(!tf){ alert('Please save term fee first'); return; }
+  const { data:students } = await supabase.from('profiles').select('*').eq('role','student').eq('class', cls).eq('year', yr);
+  let created=0, skipped=0;
+  for(const st of (students||[])){
+    const regNo = st.registration_number || await generateRegistrationNumber(yr, cls);
+    if(!st.registration_number){ await supabase.from('profiles').update({ registration_number: regNo }).eq('id', st.id); st.registration_number = regNo; }
+    const exists = (await supabase.from('invoices').select('id').eq('student_id', st.id).eq('class', cls).eq('year', yr).eq('term', term).limit(1)).data;
+    if(exists && exists.length){ skipped++; continue; }
+    const invoiceNo = `INV-${yr}-${term}-${regNo.replace(/[^A-Za-z0-9]/g,'')}`;
+    await supabase.from('invoices').insert([{ student_id: st.id, registration_number: regNo, class: cls, year: yr, term, amount_mwk: tf.amount_mwk, installments_count: tf.installments_count, invoice_no: invoiceNo }]);
+    if(st.phone){ try{ await sendSms(st.phone, `Invoice ${invoiceNo}: MWK ${tf.amount_mwk} for ${cls} ${yr} ${term}`); }catch(_){ } }
+    created++;
+  }
+  alert(`Invoices generated. New: ${created}, Existing skipped: ${skipped}`);
+  await refreshPaidUnpaid();
+}
+
+async function refreshPaidUnpaid(){
+  const cls = $('feeClass').value, yr = $('feeYear').value, term = $('feeTerm').value;
+  if(!cls||!yr||!term) return;
+  const { data } = await supabase.from('invoices').select('id, registration_number, class, year, term, status, amount_mwk, amount_paid_mwk, profiles(name)').eq('class', cls).eq('year', yr).eq('term', term).order('registration_number');
+  const paidTb = document.querySelector('#paidTable tbody'); paidTb.innerHTML='';
+  const unpTb = document.querySelector('#unpaidTable tbody'); unpTb.innerHTML='';
+  (data||[]).forEach((inv,i)=>{
+    const row = `<tr><td>${i+1}</td><td>${inv.registration_number||''}</td><td>${escapeHtml(inv.profiles?.name||'')}</td><td>${escapeHtml(inv.class)}</td><td>${escapeHtml(inv.year)}</td><td>${escapeHtml(inv.term)}</td><td>${escapeHtml(inv.status)}</td><td>${formatMWK(inv.amount_paid_mwk)}</td><td>${formatMWK(inv.amount_mwk)}</td></tr>`;
+    if(inv.status==='paid'){ paidTb.insertAdjacentHTML('beforeend', row); } else { unpTb.insertAdjacentHTML('beforeend', row); }
+  });
+}
+
+async function recordPayment(){
+  const regNo = $('payRegNo').value.trim(); const amt = Number(($('payAmount').value||'').toString().replace(/,/g,'')); const ref = $('payRef').value.trim(); const method = $('payMethod').value;
+  const cls = $('feeClass').value, yr = $('feeYear').value, term = $('feeTerm').value;
+  if(!regNo||!amt||!cls||!yr||!term){ alert('Enter reg no, amount, and select class/year/term'); return; }
+  const inv = (await supabase.from('invoices').select('*').eq('registration_number', regNo).eq('class', cls).eq('year', yr).eq('term', term).limit(1).maybeSingle()).data;
+  if(!inv){ alert('Invoice not found'); return; }
+  await supabase.from('payments').insert([{ invoice_id: inv.id, method, txn_ref: ref, amount_mwk: amt }]);
+  const prof = (await supabase.from('profiles').select('*').eq('id', inv.student_id).maybeSingle()).data;
+  if(prof && prof.phone){ try{ await sendSms(prof.phone, `Payment received MWK ${amt} for ${inv.class} ${inv.year} ${inv.term}. Thank you.`); }catch(_){ } }
+  alert('Payment recorded');
+  await refreshPaidUnpaid();
+}
+
+async function sendSms(phone, message){
+  if(!SMS_WEBHOOK_URL){ return; }
+  try{ await fetch(SMS_WEBHOOK_URL, { method:'POST', headers:{ 'Content-Type':'application/json' }, body: JSON.stringify({ phone, message }) }); }catch(_){ }
+}
+
+// Student: download invoice
+document.getElementById('btnDownloadInvoice')?.addEventListener('click', async ()=>{
+  if(!currentProfile) return;
+  const cls = $('selClass').value, yr = $('selYear').value, term = $('selTerm').value;
+  const { data:inv } = await supabase.from('invoices').select('*').eq('student_id', currentProfile.id).eq('class', cls).eq('year', yr).eq('term', term).limit(1).maybeSingle();
+  if(!inv){ alert('No invoice'); return; }
+  const container = document.createElement('div');
+  container.style.width = '794px';
+  container.innerHTML = buildInvoiceHTML(inv, currentProfile);
+  const opt = { margin:0.4, filename:`${inv.invoice_no||'invoice'}.pdf`, image:{type:'jpeg',quality:0.98}, html2canvas:{scale:2}, jsPDF:{unit:'in',format:'a4',orientation:'portrait'} };
+  const blob = await html2pdf().set(opt).from(container).toPdf().output('blob');
+  const url = URL.createObjectURL(blob); const a = document.createElement('a'); a.href=url; a.download = `${inv.invoice_no||'invoice'}.pdf`; a.click(); setTimeout(()=>URL.revokeObjectURL(url),20000);
+});
+
+function buildInvoiceHTML(inv, profile){
+  const school = settings?.school || '[School]'; const addr = settings?.address || '';
+  return `<div class="report-page"><div style="text-align:center"><div style="font-weight:700;font-size:18px">${escapeHtml(school)}</div><div style="font-size:13px;margin-top:4px">${escapeHtml(addr)}</div><div style="margin-top:8px;font-weight:700">FEE INVOICE</div></div><hr style="margin-top:10px"/><div style="margin-top:8px"><div><strong>Name:</strong> ${escapeHtml(profile.name||'')} &nbsp; <strong>Reg No:</strong> ${escapeHtml(profile.registration_number||'')}</div><div style="margin-top:4px"><strong>Class:</strong> ${escapeHtml(inv.class)} &nbsp; <strong>Year:</strong> ${escapeHtml(inv.year)} &nbsp; <strong>Term:</strong> ${escapeHtml(inv.term)}</div><div style="margin-top:4px"><strong>Invoice No:</strong> ${escapeHtml(inv.invoice_no||'')}</div></div><hr style="margin-top:10px"/><table style="width:100%;border-collapse:collapse"><thead><tr><th style="border:1px solid #ccc;padding:6px;text-align:left">Description</th><th style="border:1px solid #ccc;padding:6px">Amount (MWK)</th></tr></thead><tbody><tr><td style="border:1px solid #ccc;padding:6px;text-align:left">School Fees (${escapeHtml(inv.class)} ${escapeHtml(inv.year)} ${escapeHtml(inv.term)})</td><td style="border:1px solid #ccc;padding:6px;text-align:center">${formatMWK(inv.amount_mwk)}</td></tr></tbody></table><div style="margin-top:10px"><strong>Paid:</strong> ${formatMWK(inv.amount_paid_mwk)} &nbsp; <strong>Balance:</strong> ${formatMWK(Number(inv.amount_mwk)-Number(inv.amount_paid_mwk))} &nbsp; <strong>Status:</strong> ${escapeHtml(inv.status||'')}</div><div style="margin-top:12px">Date: ${new Date().toLocaleDateString()}</div></div>`;
+}
+
+// Admin buttons
+document.getElementById('btnSaveFee')?.addEventListener('click', saveTermFee);
+document.getElementById('btnGenerateInvoices')?.addEventListener('click', generateInvoicesForTerm);
+document.getElementById('btnRefreshPaidUnpaid')?.addEventListener('click', refreshPaidUnpaid);
+document.getElementById('btnRecordPayment')?.addEventListener('click', recordPayment);
+
 /* --- init on load --- */
 (function init(){
   initYearOptions();
+  initFeeYearOptions();
   localStore = JSON.parse(localStorage.getItem(LOCAL_STORE) || '{}');
   // Attempt to restore session
   try{
@@ -685,8 +901,9 @@ async function loadDataForSelection(){
             $('schoolAddress').textContent = settings.address || '[School Address]';
             $('authArea').classList.add('hidden'); $('app').classList.remove('hidden'); $('btnLogout').classList.remove('hidden');
             $('roleBadge').textContent = `Role: ${currentProfile.role || 'user'}`;
-            startCountdown();
-            if(currentProfile.role === 'student'){ renderStudentOwnRecords(); } else { loadDataForSelection(); }
+            if(currentProfile.role === 'student'){ $('countdown').style.display='none'; } else { $('countdown').style.display=''; startCountdown(); }
+            initFeeYearOptions();
+            if(currentProfile.role === 'student'){ $('feesStudent').classList.remove('hidden'); $('feesAdmin').classList.add('hidden'); renderStudentOwnRecords(); renderStudentFees(); } else { $('feesAdmin').classList.remove('hidden'); $('feesStudent').classList.add('hidden'); loadDataForSelection(); refreshPaidUnpaid(); }
           }catch(e){ console.warn('restore init', e.message); }
         })();
       }
