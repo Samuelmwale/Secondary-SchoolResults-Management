@@ -1,894 +1,678 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8" />
-<meta name="viewport" content="width=device-width,initial-scale=1" />
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
 <title>SECONDARY SCHOOL RESULTS MANAGEMENT SYSTEM</title>
 
-<!-- External libraries -->
-<script src="https://cdn.sheetjs.com/xlsx-latest/package/dist/xlsx.full.min.js"></script>
-<script src="https://unpkg.com/docx@8.5.0/build/index.umd.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<!-- Libraries -->
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx/dist/xlsx.full.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.9.3/html2pdf.bundle.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/FileSaver.js/2.0.5/FileSaver.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<script src="https://unpkg.com/docx@8.5.0/build/index.umd.js"></script>
 
 <style>
-  :root{--brand:#0b5ed7;--muted:#666;--danger:#c62828}
-  body{font-family:Inter,Arial,sans-serif;background:#f4f7fb;margin:0;color:#111}
-  header{background:linear-gradient(90deg,var(--brand),#4facfe);color:#fff;padding:20px;text-align:center}
-  header h1{margin:0;font-size:20px;letter-spacing:0.6px}
-  .container{max-width:1250px;margin:18px auto;background:#fff;padding:18px;border-radius:10px;box-shadow:0 6px 20px rgba(0,0,0,.06)}
-  .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
-  input,select,button,textarea{padding:8px;border:1px solid #dbe9ff;border-radius:8px;font-size:14px}
-  button{background:var(--brand);color:#fff;border:none;cursor:pointer}
-  button.small{padding:6px 8px;font-size:13px}
-  button.danger{background:var(--danger)}
-  table{width:100%;border-collapse:collapse;margin-top:12px;font-size:13px}
-  th,td{border:1px solid #eef4fb;padding:6px;text-align:center}
-  th{background:#f3f7fb}
-  .muted{color:var(--muted);font-size:13px}
-  .stats-row{display:flex;gap:12px;margin-top:12px;flex-wrap:wrap}
-  .stat-box{flex:1;min-width:220px;background:#f8fbff;padding:12px;border-radius:8px;border:1px solid #e8f2ff;text-align:left}
-  .stat-box h4{margin:0;font-size:14px}
-  .stat-box p{margin:6px 0 0 0;font-size:13px}
-  .checkbox-col{width:28px;text-align:center}
-  .sub-heading{font-weight:700;background:#eef5ff}
-  .search{margin-left:auto}
-  footer{margin-top:12px;text-align:center;color:#777}
-  .progress-overlay{position:fixed;left:0;top:0;right:0;bottom:0;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;z-index:9999}
-  .progress-box{background:#fff;padding:18px;border-radius:8px;min-width:320px;text-align:center}
-  .hidden{display:none}
-  .small-muted{font-size:12px;color:#666}
-  .modal{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);background:#fff;padding:18px;border-radius:10px;box-shadow:0 10px 40px rgba(0,0,0,.2);z-index:10001;max-width:900px;width:95%}
-  .overlay{position:fixed;left:0;top:0;right:0;bottom:0;background:rgba(0,0,0,.4);z-index:10000}
-  .form-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
-  .form-grid input, .form-grid select{width:100%}
-  @media(max-width:1100px){ .stat-box{min-width:200px} table{font-size:12px} .form-grid{grid-template-columns:repeat(2,1fr)} }
-  @media(max-width:600px){ .form-grid{grid-template-columns:1fr} .row{flex-direction:column;align-items:stretch} }
+:root{--brand:#0b5ed7;--danger:#d9534f;--muted:#6c757d}
+*{box-sizing:border-box}
+body{font-family:Inter,Arial,Helvetica,sans-serif;margin:0;background:#f4f7fb;color:#111}
+header{background:linear-gradient(90deg,var(--brand),#4facfe);color:#fff;padding:18px;text-align:center;position:relative}
+#countdown{position:absolute;left:12px;top:12px;background:#fff;padding:6px 10px;border-radius:8px;color:#111;font-weight:700;z-index:5}
+.container{max-width:1200px;margin:18px auto;background:#fff;padding:16px;border-radius:10px;box-shadow:0 6px 20px rgba(0,0,0,.06)}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+input,select,button,textarea{padding:8px;border:1px solid #dbe9ff;border-radius:8px;font-size:14px}
+button{background:var(--brand);color:#fff;border:none;cursor:pointer;border-radius:8px}
+button.small{padding:6px 8px;font-size:13px;border-radius:6px}
+button.danger{background:var(--danger)}
+table{width:100%;border-collapse:collapse;margin-top:12px;font-size:13px}
+th,td{border:1px solid #eef4fb;padding:6px;text-align:center}
+th{background:#f3f7fb}
+.hidden{display:none}
+.modal{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);background:#fff;padding:18px;border-radius:10px;box-shadow:0 10px 40px rgba(0,0,0,.2);z-index:10001;max-width:980px;width:95%}
+.overlay{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:10000}
+.stat-row{display:flex;gap:8px;flex-wrap:wrap}
+.stat-card{background:#fff;padding:12px;border-radius:8px;border:1px solid #e6eefc;min-width:160px;text-align:center}
+.table-scroll{overflow:auto;max-height:520px}
+.report-page{width:794px;padding:20px;font-family:Arial,sans-serif;font-size:12px;box-sizing:border-box}
+.centered{ text-align:center; }
+.note{font-size:13px;color:#333;margin-top:6px}
+#hoverBar{position:fixed;right:18px;bottom:18px;background:rgba(11,94,215,0.95);color:#fff;padding:10px;border-radius:10px;z-index:20000;display:flex;flex-direction:column;gap:8px}
+#hoverBar button{background:transparent;border:1px solid rgba(255,255,255,0.2);color:#fff;padding:8px;border-radius:8px;cursor:pointer}
+.center-title{font-weight:700;font-size:18px}
+.controls {display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.smallMuted{font-size:12px;color:#6c757d}
 </style>
 </head>
 <body>
-<header><h1>SECONDARY SCHOOL RESULTS MANAGEMENT SYSTEM</h1></header>
 
-<div class="container">
+<header>
+  <div id="countdown">Subscription: Not set</div>
+  <div>
+    <div id="schoolTitle" style="font-weight:700;font-size:18px">[School Name]</div>
+    <div id="schoolAddress" style="font-size:12px;margin-top:4px">[School Address]</div>
+    <div style="margin-top:8px;font-weight:700">SECONDARY SCHOOL RESULTS MANAGEMENT SYSTEM</div>
+    <div style="margin-top:6px;font-size:12px;opacity:.95">Years: 2024 → 2040 · Terms: Term1, Term2, Term3</div>
+  </div>
+  <div style="position:absolute;right:12px;top:12px;">
+    <button id="btnLogout" class="icon-btn hidden" title="Logout" style="background:transparent;color:#fff;border:1px solid rgba(255,255,255,0.3);padding:6px 8px;border-radius:6px">Logout</button>
+  </div>
+</header>
 
-  <!-- Controls -->
-  <div class="row" style="gap:14px">
-    <div style="flex:1">
-      <label class="muted">School name</label><br>
-      <input id="schoolName" placeholder="MWALE TECH AND STATIONERY SERVICES" style="width:100%"/>
+<div class="container" id="authArea">
+  <h3 class="center-title">Register / Login</h3>
+  <div class="row" style="justify-content:center;align-items:center">
+    <input id="userName" placeholder="Username (unique)" style="min-width:260px"/>
+    <input id="userPass" placeholder="Password" type="password" style="min-width:200px"/>
+    <select id="userRole"><option value="student">Student</option><option value="teacher">Teacher</option><option value="admin">Admin</option></select>
+    <button id="btnRegister" class="small">Register</button>
+    <button id="btnLogin" class="small">Login</button>
+  </div>
+  <div class="note">If profiles rows already exist without password column use default password <strong>4444</strong>. Admins: after login add passwords for users via Edit.</div>
+</div>
+
+<!-- APP -->
+<div class="container hidden" id="app">
+  <div class="row" style="justify-content:space-between;align-items:center">
+    <div class="stat-row" id="statsRow">
+      <div class="stat-card" id="stat_total">Total Enrolled<br><strong>0</strong></div>
+      <div class="stat-card" id="stat_boys">Boys<br><strong>0</strong></div>
+      <div class="stat-card" id="stat_girls">Girls<br><strong>0</strong></div>
+      <div class="stat-card" id="stat_pass"># Passed<br><strong>0</strong></div>
+      <div class="stat-card" id="stat_fail"># Failed<br><strong>0</strong></div>
     </div>
+    <div id="roleBadge" class="smallMuted"></div>
+  </div>
 
-    <div style="width:150px">
-      <label class="muted">Class</label><br>
-      <select id="classSelect"><option>Form1</option><option>Form2</option><option>Form3</option><option>Form4</option></select>
-    </div>
+  <hr>
 
-    <div style="width:220px">
-      <label class="muted">Year</label><br>
-      <select id="yearSelect"></select>
-    </div>
+  <div class="controls">
+    <label>Class</label>
+    <select id="selClass"><option>Form1</option><option>Form2</option><option>Form3</option><option>Form4</option></select>
+    <label>Year</label>
+    <select id="selYear"></select>
+    <label>Term</label>
+    <select id="selTerm"><option>Term1</option><option>Term2</option><option>Term3</option></select>
 
-    <div style="width:220px">
-      <label class="muted">Excel file</label><br>
-      <input type="file" id="fileInput" accept=".xlsx,.xls" />
-    </div>
+    <input type="file" id="fileInput" accept=".xlsx,.xls,.csv"/>
+    <button id="btnUpload" class="small">Upload</button>
+    <button id="btnOpen" class="small">Open (Replace)</button>
 
-    <div style="margin-left:auto;display:flex;gap:8px;align-items:center">
-      <button id="btnUpload" class="small">Upload (append)</button>
-      <button id="btnOpen" class="small">Open (replace)</button>
-      <button id="btnExportExcel" class="small">Export Excel</button>
-      <button id="btnZIP" class="small">Download ZIP</button>
-      <button id="btnSave" class="small">Save</button>
-      <button id="btnClearClass" class="small danger">Clear Class</button>
-      <button id="btnClearAll" class="small danger">Clear All</button>
+    <input id="searchBox" placeholder="Search by name..." style="min-width:220px"/>
+    <button id="btnExportExcel" class="small">Export Excel</button>
+    <button id="btnExportStats" class="small">Subject Stats</button>
+    <button id="btnViewer" class="small">Viewer</button>
+    <button id="btnExportAllPDF" class="small">Export All PDFs</button>
+  </div>
+
+  <div style="margin-top:12px">
+    <strong>Add student manually</strong>
+    <div class="row" style="margin-top:8px;align-items:center">
+      <input id="inName" placeholder="Name" style="min-width:220px"/>
+      <select id="inSex"><option value="">Sex</option><option value="M">M</option><option value="F">F</option></select>
+      <input id="inEng" placeholder="Eng" style="width:72px"/>
+      <input id="inPhy" placeholder="Phy" style="width:72px"/>
+      <input id="inAgr" placeholder="Agr" style="width:72px"/>
+      <input id="inBio" placeholder="Bio" style="width:72px"/>
+      <input id="inChe" placeholder="Che" style="width:72px"/>
+      <input id="inChi" placeholder="Chi" style="width:72px"/>
+      <input id="inGeo" placeholder="Geo" style="width:72px"/>
+      <input id="inMat" placeholder="Mat" style="width:72px"/>
+      <input id="inSoc" placeholder="Soc" style="width:72px"/>
+      <input id="inHis" placeholder="His" style="width:72px"/>
+      <input id="inBK" placeholder="BK" style="width:72px"/>
+      <button id="btnAdd" class="small">Add</button>
     </div>
   </div>
 
-  <hr />
-
-  <!-- Add / Edit student -->
-  <div class="row" style="margin-bottom:8px">
-    <div style="flex:1">
-      <strong>Add student (manual)</strong><br>
-      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;align-items:center">
-        <input id="inpName" placeholder="Name" style="min-width:220px"/>
-        <select id="inpSex"><option value="">Sex</option><option>M</option><option>F</option></select>
-
-        <input id="inpEng" type="number" placeholder="Eng" style="width:72px"/>
-        <input id="inpPhy" type="number" placeholder="Phy" style="width:72px"/>
-        <input id="inpAgr" type="number" placeholder="Agr" style="width:72px"/>
-        <input id="inpBio" type="number" placeholder="Bio" style="width:72px"/>
-        <input id="inpChe" type="number" placeholder="Che" style="width:72px"/>
-        <input id="inpChi" type="number" placeholder="Chi" style="width:72px"/>
-        <input id="inpGeo" type="number" placeholder="Geo" style="width:72px"/>
-        <input id="inpMat" type="number" placeholder="Mat" style="width:72px"/>
-        <input id="inpSoc" type="number" placeholder="Soc" style="width:72px"/>
-        <input id="inpHis" type="number" placeholder="His" style="width:72px"/>
-        <input id="inpBk" type="number" placeholder="BK" style="width:72px"/>
-        <button id="btnAdd" class="small">Add</button>
-      </div>
-    </div>
-
-    <!-- Statistics horizontal boxes -->
-    <div style="width:480px;margin-left:auto">
-      <div class="stats-row" id="statsRow"></div>
-    </div>
-  </div>
-
-  <!-- Search / Actions -->
-  <div style="display:flex;gap:8px;align-items:center;margin-top:8px">
-    <input id="searchBox" placeholder="Search by name..." style="width:320px"/>
-    <button id="btnEditSelected" class="small">Edit Selected</button>
-    <button id="btnRemoveSelected" class="small danger">Remove Selected</button>
-    <div class="small-muted" style="margin-left:auto">Pass mark = <strong>40</strong>. Rule: ≥6 passed & English passed → Passed.</div>
-  </div>
-
-  <!-- Table -->
-  <div style="overflow:auto;margin-top:12px">
-    <table id="tbl" style="min-width:1250px">
+  <div style="overflow:auto;margin-top:12px" class="table-scroll">
+    <table id="mainTable" style="min-width:1400px">
       <thead>
         <tr>
-          <th class="checkbox-col"><input id="selectAll" type="checkbox"/></th>
-          <th>Pos</th><th>#</th><th>Name</th><th>Sex</th>
-
-          <th class="sub-heading" colspan="3">Eng</th>
-          <th class="sub-heading" colspan="3">Phy</th>
-          <th class="sub-heading" colspan="3">Agr</th>
-          <th class="sub-heading" colspan="3">Bio</th>
-          <th class="sub-heading" colspan="3">Che</th>
-          <th class="sub-heading" colspan="3">Chi</th>
-          <th class="sub-heading" colspan="3">Geo</th>
-          <th class="sub-heading" colspan="3">Mat</th>
-          <th class="sub-heading" colspan="3">Soc</th>
-          <th class="sub-heading" colspan="3">His</th>
-          <th class="sub-heading" colspan="3">BK</th>
-
+          <th>#</th><th>Pos</th><th>Name</th><th>Sex</th><th>Class</th><th>Year</th><th>Term</th>
+          <th>Eng</th><th>Phy</th><th>Agr</th><th>Bio</th><th>Che</th><th>Chi</th><th>Geo</th><th>Mat</th><th>Soc</th><th>His</th><th>BK</th>
           <th>Total</th><th>Result</th><th>Action</th>
-        </tr>
-        <tr>
-          <th></th><th></th><th></th><th></th><th></th>
-          <th>Mark</th><th>Grd</th><th>Rmk</th>
-          <th>Mark</th><th>Grd</th><th>Rmk</th>
-          <th>Mark</th><th>Grd</th><th>Rmk</th>
-          <th>Mark</th><th>Grd</th><th>Rmk</th>
-          <th>Mark</th><th>Grd</th><th>Rmk</th>
-          <th>Mark</th><th>Grd</th><th>Rmk</th>
-          <th>Mark</th><th>Grd</th><th>Rmk</th>
-          <th>Mark</th><th>Grd</th><th>Rmk</th>
-          <th>Mark</th><th>Grd</th><th>Rmk</th>
-          <th>Mark</th><th>Grd</th><th>Rmk</th>
-          <th></th><th></th><th></th>
         </tr>
       </thead>
       <tbody></tbody>
     </table>
   </div>
-
-  <!-- Exports -->
-  <div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap;align-items:center">
-    <button id="exportAllWord" class="small">Export All Word (merged)</button>
-    <button id="exportSelectedWord" class="small">Export Selected Word (merged)</button>
-    <button id="exportEachWord" class="small">Export Each Selected</button>
-    <button id="exportAllPDF" class="small">Export All PDF (merged)</button>
-    <button id="exportSelectedPDF" class="small">Export Selected PDF(s)</button>
-    <button id="btnZIPwExcelWord" class="small">Download ZIP (Excel + Word)</button>
-  </div>
-
-  <div style="margin-top:12px" class="muted">Notes: Each student's report is one A4 page. If browser blocks automatic opening, allow popups. Data saved in localStorage (<code>studentsData</code>).</div>
-
 </div>
 
-<!-- Edit modal -->
-<div id="editOverlay" class="hidden overlay"></div>
-<div id="editModal" class="hidden modal" aria-hidden="true">
+<!-- Viewer -->
+<div class="container hidden" id="viewer">
+  <div style="margin-bottom:8px">
+    <button id="viewerBack" class="small">Back</button>
+    <button id="viewerExportPDF" class="small">Export Viewer PDF</button>
+    <button id="viewerExportWord" class="small">Export Viewer Word</button>
+  </div>
+  <div id="viewerArea"></div>
+</div>
+
+<!-- Edit Modal -->
+<div id="overlay" class="overlay hidden"></div>
+<div id="editModal" class="modal hidden">
   <h3>Edit Student</h3>
-  <div style="margin-bottom:8px" class="small-muted">Modify fields below and click Save.</div>
-  <div class="form-grid" style="margin-bottom:12px">
+  <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:8px">
     <input id="editName" placeholder="Name"/>
-    <select id="editSex"><option value="">Sex</option><option>M</option><option>F</option></select>
-    <input id="editEng" type="number" placeholder="Eng"/>
-    <input id="editPhy" type="number" placeholder="Phy"/>
-    <input id="editAgr" type="number" placeholder="Agr"/>
-    <input id="editBio" type="number" placeholder="Bio"/>
-    <input id="editChe" type="number" placeholder="Che"/>
-    <input id="editChi" type="number" placeholder="Chi"/>
-    <input id="editGeo" type="number" placeholder="Geo"/>
-    <input id="editMat" type="number" placeholder="Mat"/>
-    <input id="editSoc" type="number" placeholder="Soc"/>
-    <input id="editHis" type="number" placeholder="His"/>
-    <input id="editBk" type="number" placeholder="BK"/>
-    <textarea id="editNotes" placeholder="Optional teacher remark" style="grid-column:1/5"></textarea>
+    <select id="editSex"><option value=""></option><option>M</option><option>F</option></select>
+    <input id="editEng" placeholder="Eng"/>
+    <input id="editPhy" placeholder="Phy"/>
+    <input id="editAgr" placeholder="Agr"/>
+    <input id="editBio" placeholder="Bio"/>
+    <input id="editChe" placeholder="Che"/>
+    <input id="editChi" placeholder="Chi"/>
+    <input id="editGeo" placeholder="Geo"/>
+    <input id="editMat" placeholder="Mat"/>
+    <input id="editSoc" placeholder="Soc"/>
+    <input id="editHis" placeholder="His"/>
+    <input id="editBK" placeholder="BK"/>
+    <textarea id="editNotes" placeholder="Teacher notes" style="grid-column:1/3"></textarea>
   </div>
-  <div style="text-align:right">
-    <button id="btnCancelEdit" class="small">Cancel</button>
-    <button id="btnSaveEdit" class="small">Save</button>
+  <div style="margin-top:8px;text-align:right">
+    <button id="cancelEdit" class="small">Cancel</button>
+    <button id="saveEdit" class="small">Save</button>
   </div>
 </div>
 
-<!-- Offscreen container for PDF HTML -->
-<div id="reportContainer" style="position:fixed;left:-9999px;top:-9999px;width:794px;"></div>
-
-<!-- Progress overlay -->
-<div id="progressOverlay" class="hidden">
-  <div class="progress-overlay">
-    <div class="progress-box">
-      <div id="progressText">Working...</div>
-      <div style="height:10px"></div>
-      <progress id="progressBar" value="0" max="100" style="width:100%"></progress>
-    </div>
+<!-- Stats Modal -->
+<div id="statsModal" class="modal hidden">
+  <h3>Subject Statistics</h3>
+  <div id="statsContent" style="max-height:400px;overflow:auto"></div>
+  <div style="margin-top:10px">
+    <canvas id="statsChart" height="160"></canvas>
   </div>
+  <div style="margin-top:10px;text-align:right">
+    <button id="closeStats" class="small">Close</button>
+  </div>
+</div>
+
+<!-- offscreen report area -->
+<div id="reportArea" style="position:fixed;left:-9999px;top:-9999px;width:794px"></div>
+
+<!-- hover -->
+<div id="hoverBar">
+  <button id="goTop">Top</button>
+  <button id="goBottom">Bottom</button>
 </div>
 
 <script>
-/* ---------------- CONFIG ---------------- */
-const SUBJECT_KEYS = ['eng','phy','agr','bio','che','chi','geo','mat','soc','his','bk'];
+/* ------------------------------
+  SSRMS Full Implementation
+  Single-file version
+---------------------------------*/
+
+/* Supabase credentials (yours) */
+const SUPABASE_URL = 'https://zyklccizjaticmtojhfx.supabase.co';
+const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inp5a2xjY2l6amF0aWNtdG9qaGZ4Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjAwOTE3ODQsImV4cCI6MjA3NTY2Nzc4NH0.FKRx_RnY6hMB-hsqs29hB71a_ZmG5vocSUdHT-m2fOg';
+
+const supabase = supabaseJs.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+/* Constants */
+const SUBJECTS = ['eng','phy','agr','bio','che','chi','geo','mat','soc','his','bk'];
+const SUBJECT_LABELS = {eng:'English',phy:'Physics',agr:'Agriculture',bio:'Biology',che:'Chemistry',chi:'Chichewa',geo:'Geography',mat:'Mathematics',soc:'Social Studies',his:'History',bk:'Bible Knowledge'};
 const PASS_MARK = 40;
-const STORAGE_KEY = 'studentsData_final_v1'; // new key to avoid old-stale data
-const docxLib = docx;
+const LOCAL_STORE = 'ssrms_local_v3';
+const DEFAULT_PASSWORD = '4444'; // fallback if profiles.password not present
+const REACTIVATE_KEY = '9801'; // admin reactivation key (hidden)
+let settings = null;
+let currentProfile = null;
+let localStore = JSON.parse(localStorage.getItem(LOCAL_STORE) || '{}');
+let editing = null;
+let uploading = false;
+let statsChartInstance = null;
 
-/* ---------------- STORAGE ---------------- */
-function readStorage(){ try{ return JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}'); } catch(e){ return {}; } }
-function writeStorage(obj){ localStorage.setItem(STORAGE_KEY, JSON.stringify(obj)); }
+/* short helpers */
+const $ = id => document.getElementById(id);
+function nowISO(){ return new Date().toISOString(); }
+function escapeHtml(s){ return String(s||'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;'); }
+function parseNum(v){ if(v===null||v===undefined) return null; const s=String(v).trim(); if(s==='' ) return null; if(['AB','ABS','ABSENT','A'].includes(s.toUpperCase())) return null; const cleaned = s.replace(/,/g,'').replace('%','').replace(/[^\d\.\-]/g,'').trim(); if(cleaned==='') return null; const n=Number(cleaned); return Number.isFinite(n) ? Math.round(n) : null; }
 
-let data = readStorage();
-
-/* ---------------- UI refs ---------------- */
-const classSelect = document.getElementById('classSelect');
-const yearSelect = document.getElementById('yearSelect');
-const customYearInput = (() => {
-  const el = document.getElementById('customYear');
-  return el;
-})();
-const fileInput = document.getElementById('fileInput');
-const tblBody = document.querySelector('#tbl tbody');
-const statsRow = document.getElementById('statsRow');
-const reportContainer = document.getElementById('reportContainer');
-const overlay = document.getElementById('progressOverlay');
-const progressText = document.getElementById('progressText');
-const progressBar = document.getElementById('progressBar');
-
-/* modal refs */
-const editOverlay = document.getElementById('editOverlay');
-const editModal = document.getElementById('editModal');
-
-/* edit fields */
-const editFields = {
-  name: document.getElementById('editName'),
-  sex: document.getElementById('editSex'),
-  eng: document.getElementById('editEng'),
-  phy: document.getElementById('editPhy'),
-  agr: document.getElementById('editAgr'),
-  bio: document.getElementById('editBio'),
-  che: document.getElementById('editChe'),
-  chi: document.getElementById('editChi'),
-  geo: document.getElementById('editGeo'),
-  mat: document.getElementById('editMat'),
-  soc: document.getElementById('editSoc'),
-  his: document.getElementById('editHis'),
-  bk: document.getElementById('editBk'),
-  notes: document.getElementById('editNotes')
-};
-let currentEditIndex = null;
-
-/* ---------------- Populate years 2024..2040 and ranges ---------------- */
-(function populateYears(){
-  const start=2024, end=2040;
-  for(let y=start;y<=end;y++){
-    const opt = document.createElement('option'); opt.value=String(y); opt.text=String(y); yearSelect.appendChild(opt);
-    if(y<end){ const r = document.createElement('option'); r.value = `${y}-${y+1}`; r.text = `${y}-${y+1}`; yearSelect.appendChild(r); }
-  }
-  const custom = document.createElement('option'); custom.value='custom'; custom.text='Custom...'; yearSelect.appendChild(custom);
-})();
-const customYearWrap = document.createElement('div');
-customYearWrap.id='customYearWrap'; customYearWrap.hidden=true;
-customYearWrap.innerHTML = '<label class="muted">Custom Year</label><br><input id="customYear" placeholder="e.g. 2030-2031" />';
-document.querySelector('.container .row').insertBefore(customYearWrap, document.querySelector('.container .row').children[3]);
-const customYearEl = document.getElementById('customYear');
-yearSelect.addEventListener('change', ()=>{ customYearWrap.hidden = (yearSelect.value !== 'custom'); renderTable(); });
-customYearEl?.addEventListener('input', ()=> renderTable());
-
-function currentKey(){
-  const cls = classSelect.value;
-  const year = (yearSelect.value === 'custom') ? (customYearEl.value.trim() || 'custom') : yearSelect.value;
-  return `${cls}__${year}`;
-}
-
-/* ---------------- Helpers ---------------- */
-function normalizeSex(v){
-  if(!v) return '';
-  const s = String(v).trim().toLowerCase();
-  if(['m','male','boy','b'].includes(s)) return 'M';
-  if(['f','female','girl','g'].includes(s)) return 'F';
-  return v.toUpperCase().slice(0,1) === 'M' ? 'M' : (v.toUpperCase().slice(0,1) === 'F' ? 'F' : '');
-}
-function escapeHtml(s){ return (''+s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;'); }
-
-/* ---------------- Grading ---------------- */
-function gradeRmkForm12(mark){
-  if(mark >= 85) return {grd:'A', rmk:'Excellent'};
-  if(mark >= 75) return {grd:'B', rmk:'Very Good'};
-  if(mark >= 70) return {grd:'C', rmk:'Good'};
-  if(mark >= 40) return {grd:'D', rmk:'Pass'};
-  return {grd:'F', rmk:'Fail'};
-}
-function gradeRmkForm34(mark){
-  if(mark >= 85) return {grd:'1', rmk:'Distinction'};
-  if(mark >= 75) return {grd:'2', rmk:'Distinction'};
-  if(mark >= 70) return {grd:'3', rmk:'Strong Credit'};
-  if(mark >= 60) return {grd:'4', rmk:'Strong Credit'};
-  if(mark >= 55) return {grd:'5', rmk:'Credit'};
-  if(mark >= 50) return {grd:'6', rmk:'Credit'};
-  if(mark >= 45) return {grd:'7', rmk:'Pass'};
-  if(mark >= 40) return {grd:'8', rmk:'Pass'};
-  return {grd:'9', rmk:'Fail'};
-}
-
-/* ---------------- Compute Student ---------------- */
-function computeStudent(st){
-  let total = 0, passedCount = 0, engPassed = false;
-  const keyClass = st._savedClass || classSelect.value;
-  const isForm12 = (keyClass === 'Form1' || keyClass === 'Form2');
-
-  SUBJECT_KEYS.forEach(k=>{
-    st[k] = Number(st[k]) || 0;
-    total += st[k];
-    if(st[k] >= PASS_MARK){ passedCount++; if(k==='eng') engPassed = true; }
-    const gr = isForm12 ? gradeRmkForm12(st[k]) : gradeRmkForm34(st[k]);
-    st[`${k}_grd`] = gr.grd; st[`${k}_rmk`] = gr.rmk;
-  });
-
-  st.total = total;
-  st.status = (passedCount >= 6 && engPassed) ? 'Passed' : 'Failed';
-  st._formTeacherRemark = st.status === 'Passed' ? 'Has Passed' : 'Has Failed';
-  st._headTeacherRemark = st.status === 'Passed' ? 'Congratulations for passing, keep it up.' : 'You need to improve to pass next time';
-  st.percent = Math.round((total / (SUBJECT_KEYS.length * 100)) * 1000)/10;
-  st.sex = normalizeSex(st.sex);
-  return st;
-}
-
-/* ---------------- Render Table & Rank ---------------- */
-function renderTable(){
-  const key = currentKey();
-  const arr = (data[key] || []).map(s => computeStudent(Object.assign({}, s)));
-  // sort by total descending
-  arr.sort((a,b) => b.total - a.total);
-  // assign competition ranks
-  let lastTotal = null, lastRank = 0;
-  arr.forEach((s,i) => {
-    if(s.total !== lastTotal){ lastRank = i + 1; lastTotal = s.total; }
-    s._position = lastRank;
-  });
-  // save sorted version
-  data[key] = arr;
-  writeStorage(data);
-
-  // render rows
-  tblBody.innerHTML = '';
-  data[key].forEach((st, idx) => {
-    let cells = '';
-    SUBJECT_KEYS.forEach(k => cells += `<td>${st[k]||0}</td><td>${st[`${k}_grd`]||''}</td><td>${st[`${k}_rmk`]||''}</td>`);
-    const tr = document.createElement('tr');
-    tr.innerHTML = `<td class="checkbox-col"><input class="rowCheck" data-idx="${idx}" type="checkbox"/></td>
-      <td>${st._position||''}</td>
-      <td>${idx+1}</td>
-      <td style="text-align:left">${escapeHtml(st.name||'')}</td>
-      <td>${st.sex||''}</td>
-      ${cells}
-      <td>${st.total||0}</td>
-      <td><strong>${st.status}</strong></td>
-      <td>
-        <button class="small editBtn" data-idx="${idx}">Edit</button>
-        <button class="small danger" data-remove="${idx}">Remove</button>
-      </td>`;
-    tblBody.appendChild(tr);
-  });
-  renderStats();
-}
-
-/* ---------------- Render Stats ---------------- */
-function renderStats(){
-  const key = currentKey(); const arr = data[key] || [];
-  const total = arr.length;
-  const boys = arr.filter(s=> s.sex==='M').length;
-  const girls = arr.filter(s=> s.sex==='F').length;
-  const passedBoys = arr.filter(s=> s.sex==='M' && s.status==='Passed').length;
-  const passedGirls = arr.filter(s=> s.sex==='F' && s.status==='Passed').length;
-  const failedBoys = arr.filter(s=> s.sex==='M' && s.status==='Failed').length;
-  const failedGirls = arr.filter(s=> s.sex==='F' && s.status==='Failed').length;
-  const passRateTotal = total ? Math.round(((passedBoys+passedGirls)/total)*1000)/10 : 0;
-
-  statsRow.innerHTML = `
-    <div class="stat-box"><h4>Total Enrolled</h4><p>Boys: ${boys} &nbsp;&nbsp; Girls: ${girls} &nbsp;&nbsp; Total: ${total}</p></div>
-    <div class="stat-box"><h4># Passed</h4><p>Girls: ${passedGirls} &nbsp;&nbsp; Boys: ${passedBoys} &nbsp;&nbsp; Total: ${passedGirls+passedBoys}</p></div>
-    <div class="stat-box"><h4># Failed</h4><p>Girls: ${failedGirls} &nbsp;&nbsp; Boys: ${failedBoys} &nbsp;&nbsp; Total: ${failedGirls+failedBoys}</p></div>
-    <div class="stat-box"><h4>Pass Rate</h4><p>Total: ${passRateTotal}%</p></div>
-  `;
-}
-
-/* ---------------- Init ---------------- */
-if(!data[currentKey()]) data[currentKey()] = [];
-renderTable();
-
-/* ---------------- CRUD: Add student ---------------- */
-document.getElementById('btnAdd').addEventListener('click', ()=>{
-  const key = currentKey(); if(!data[key]) data[key] = [];
-  const st = {
-    name: document.getElementById('inpName').value.trim(),
-    sex: normalizeSex(document.getElementById('inpSex').value),
-    eng: +document.getElementById('inpEng').value||0,
-    phy: +document.getElementById('inpPhy').value||0,
-    agr: +document.getElementById('inpAgr').value||0,
-    bio: +document.getElementById('inpBio').value||0,
-    che: +document.getElementById('inpChe').value||0,
-    chi: +document.getElementById('inpChi').value||0,
-    geo: +document.getElementById('inpGeo').value||0,
-    mat: +document.getElementById('inpMat').value||0,
-    soc: +document.getElementById('inpSoc').value||0,
-    his: +document.getElementById('inpHis').value||0,
-    bk: +document.getElementById('inpBk').value||0,
-    _savedClass: classSelect.value,
-    _savedYear: (yearSelect.value==='custom' ? (customYearEl.value.trim()||'custom') : yearSelect.value)
-  };
-  if(!st.name){ alert('Enter student name'); return; }
-  computeStudent(st);
-  data[key].push(st);
-  writeStorage(data);
-  // clear inputs
-  ['inpName','inpEng','inpPhy','inpAgr','inpBio','inpChe','inpChi','inpGeo','inpMat','inpSoc','inpHis','inpBk'].forEach(id=>{ const el=document.getElementById(id); if(el) el.value=''; });
-  renderTable();
+/* --- UI wiring: register / login --- */
+$('btnRegister').addEventListener('click', async ()=>{
+  const name = $('userName').value.trim();
+  const pass = $('userPass').value;
+  const role = $('userRole').value;
+  if(!name || !pass){ alert('Enter username and password'); return; }
+  try{
+    const { data:existing } = await supabase.from('profiles').select('*').or(`name.eq.${name},email.eq.${name}`).limit(1).maybeSingle();
+    if(existing){ alert('User already exists'); return; }
+    await supabase.from('profiles').insert([{ name, password: pass, role, school:'', class:'', year:'', term:'', created_at: nowISO() }]);
+    alert('Registered. You can now login.');
+  }catch(e){ console.error(e); alert('Register failed: '+e.message); }
 });
 
-/* ---------------- Table actions: edit, remove ---------------- */
-tblBody.addEventListener('click', (e)=>{
-  // Edit button
-  const editBtn = e.target.closest('button.editBtn');
-  if(editBtn){
-    const idx = Number(editBtn.dataset.idx);
-    openEditModal(idx);
-    return;
-  }
-  // Remove individual
-  const rem = e.target.closest('button[data-remove]');
-  if(rem){
-    const idx = Number(rem.dataset.remove); const key = currentKey();
-    if(confirm('Remove this student?')){ data[key].splice(idx,1); writeStorage(data); renderTable(); }
-  }
-});
-
-/* ---------------- Select all, search, sector changes ---------------- */
-document.getElementById('selectAll').addEventListener('change', (e)=>{ document.querySelectorAll('.rowCheck').forEach(c=>c.checked=e.target.checked); });
-document.getElementById('searchBox').addEventListener('input', (e)=>{
-  const q = e.target.value.trim().toLowerCase();
-  document.querySelectorAll('#tbl tbody tr').forEach(r=>{
-    const name = r.cells[3]?.textContent?.toLowerCase()||'';
-    r.style.display = name.includes(q) ? '' : 'none';
-  });
-});
-classSelect.addEventListener('change', ()=> renderTable());
-yearSelect.addEventListener('change', ()=> renderTable());
-customYearEl?.addEventListener('input', ()=> renderTable());
-
-/* ---------------- Save & Clear ---------------- */
-document.getElementById('btnSave').addEventListener('click', ()=>{ writeStorage(data); alert('Saved'); });
-document.getElementById('btnClearClass').addEventListener('click', ()=>{ const key=currentKey(); if(confirm('Clear data for this class & year? This cannot be undone.')){ delete data[key]; writeStorage(data); renderTable(); }});
-document.getElementById('btnClearAll').addEventListener('click', ()=>{ if(confirm('Clear ALL data? This will remove everything.')){ data={}; writeStorage(data); renderTable(); }});
-
-/* ---------------- Bulk actions: Edit selected / Remove selected ---------------- */
-document.getElementById('btnEditSelected').addEventListener('click', ()=>{
-  const key = currentKey(); const arr = data[key] || [];
-  const selected = Array.from(document.querySelectorAll('.rowCheck')).filter(c=>c.checked).map(c=>Number(c.dataset.idx));
-  if(selected.length === 0){ alert('Select a student to edit'); return; }
-  // edit the first selected
-  openEditModal(selected[0]);
-});
-
-document.getElementById('btnRemoveSelected').addEventListener('click', ()=>{
-  const key = currentKey(); const arr = data[key] || [];
-  const selected = Array.from(document.querySelectorAll('.rowCheck')).filter(c=>c.checked).map(c=>Number(c.dataset.idx));
-  if(selected.length === 0){ alert('Select students to remove'); return; }
-  if(!confirm(`Remove ${selected.length} selected students?`)) return;
-  // remove in descending order to avoid index shift
-  selected.sort((a,b)=>b-a).forEach(i=> arr.splice(i,1));
-  data[key] = arr;
-  writeStorage(data);
-  renderTable();
-});
-
-/* ---------------- Edit Modal functions ---------------- */
-function openEditModal(idx){
-  const key = currentKey(); const arr = data[key] || [];
-  if(!arr[idx]){ alert('Student not found'); return; }
-  currentEditIndex = idx;
-  const st = arr[idx];
-  editFields.name.value = st.name || '';
-  editFields.sex.value = st.sex || '';
-  editFields.eng.value = st.eng || 0;
-  editFields.phy.value = st.phy || 0;
-  editFields.agr.value = st.agr || 0;
-  editFields.bio.value = st.bio || 0;
-  editFields.che.value = st.che || 0;
-  editFields.chi.value = st.chi || 0;
-  editFields.geo.value = st.geo || 0;
-  editFields.mat.value = st.mat || 0;
-  editFields.soc.value = st.soc || 0;
-  editFields.his.value = st.his || 0;
-  editFields.bk.value = st.bk || 0;
-  editFields.notes.value = st._teacherNotes || '';
-  editOverlay.classList.remove('hidden'); editModal.classList.remove('hidden');
-  editOverlay.style.display = 'block'; editModal.style.display = 'block';
-}
-document.getElementById('btnCancelEdit').addEventListener('click', closeEditModal);
-editOverlay.addEventListener('click', closeEditModal);
-
-function closeEditModal(){
-  currentEditIndex = null;
-  editOverlay.classList.add('hidden'); editModal.classList.add('hidden');
-  editOverlay.style.display = 'none'; editModal.style.display = 'none';
-}
-
-/* Save edits */
-document.getElementById('btnSaveEdit').addEventListener('click', ()=>{
-  if(currentEditIndex === null) return;
-  const key = currentKey(); const arr = data[key] || [];
-  const st = arr[currentEditIndex];
-  st.name = editFields.name.value.trim();
-  st.sex = normalizeSex(editFields.sex.value);
-  st.eng = Number(editFields.eng.value)||0;
-  st.phy = Number(editFields.phy.value)||0;
-  st.agr = Number(editFields.agr.value)||0;
-  st.bio = Number(editFields.bio.value)||0;
-  st.che = Number(editFields.che.value)||0;
-  st.chi = Number(editFields.chi.value)||0;
-  st.geo = Number(editFields.geo.value)||0;
-  st.mat = Number(editFields.mat.value)||0;
-  st.soc = Number(editFields.soc.value)||0;
-  st.his = Number(editFields.his.value)||0;
-  st.bk = Number(editFields.bk.value)||0;
-  st._teacherNotes = editFields.notes.value.trim();
-  computeStudent(st);
-  data[key][currentEditIndex] = st;
-  writeStorage(data);
-  closeEditModal();
-  renderTable();
-});
-
-/* ---------------- Excel Upload (fixed single-run) ---------------- */
-function matchValue(row, keys){ for(const k of keys){ if(row.hasOwnProperty(k)) return row[k]; for(const rk in row) if(rk.toLowerCase()===k.toLowerCase()) return row[rk]; } return undefined; }
-document.getElementById('btnUpload').addEventListener('click', ()=> handleExcelUpload(false));
-document.getElementById('btnOpen').addEventListener('click', ()=> handleExcelUpload(true));
-
-function handleExcelUpload(replaceAll){
-  const file = fileInput.files[0];
-  if(!file){ alert('Choose Excel file'); return; }
-  const reader = new FileReader();
-  reader.onload = (evt) => {
-    try{
-      const wb = XLSX.read(evt.target.result, { type:'binary' });
-      const ws = wb.Sheets[wb.SheetNames[0]];
-      const rows = XLSX.utils.sheet_to_json(ws, { defval:'' });
-      const key = currentKey();
-      if(replaceAll) data[key] = [];
-      if(!data[key]) data[key] = [];
-      rows.forEach(row=>{
-        const name = matchValue(row, ['Name','Student','FullName','Full Name']);
-        if(!name) return;
-        const st = {
-          name: String(name).trim(),
-          sex: normalizeSex(matchValue(row,['Sex','Gender']) || ''),
-          eng: Number(matchValue(row,['Eng','English']))||0,
-          phy: Number(matchValue(row,['Phy','Physics']))||0,
-          agr: Number(matchValue(row,['Agr','Agri','Agriculture']))||0,
-          bio: Number(matchValue(row,['Bio','Biology']))||0,
-          che: Number(matchValue(row,['Che','Chem','Chemistry']))||0,
-          chi: Number(matchValue(row,['Chi','Chichewa']))||0,
-          geo: Number(matchValue(row,['Geo','Geography']))||0,
-          mat: Number(matchValue(row,['Mat','Math','Mathematics']))||0,
-          soc: Number(matchValue(row,['Soc','Social','SocialStudies']))||0,
-          his: Number(matchValue(row,['His','History']))||0,
-          bk: Number(matchValue(row,['BK','BookKeeping','Bookkeeping','Business']))||0,
-          _savedClass: classSelect.value,
-          _savedYear: (yearSelect.value==='custom' ? (customYearEl.value.trim()||'custom') : yearSelect.value)
-        };
-        computeStudent(st);
-        data[key].push(st);
-      });
-      writeStorage(data);
-      fileInput.value = '';
-      renderTable();
-      alert('Upload complete (no duplicates).');
-    }catch(err){
-      console.error(err);
-      alert('Error reading Excel file.');
+$('btnLogin').addEventListener('click', async ()=>{
+  const name = $('userName').value.trim();
+  const pass = $('userPass').value;
+  if(!name || !pass){ alert('Enter username and password'); return; }
+  try{
+    const { data } = await supabase.from('profiles').select('*').or(`name.eq.${name},email.eq.${name}`).limit(1).maybeSingle();
+    if(!data){ alert('User not found'); return; }
+    const remotePass = data.password;
+    if(remotePass !== undefined && remotePass !== null){
+      if(pass !== remotePass){ alert('Incorrect password'); return; }
+    } else {
+      if(pass !== DEFAULT_PASSWORD){ alert('Incorrect password (default password used)'); return; }
     }
-  };
-  reader.readAsBinaryString(file);
-}
-
-/* ---------------- Excel Export ---------------- */
-document.getElementById('btnExportExcel').addEventListener('click', ()=>{
-  const key = currentKey(); const arr = data[key] || [];
-  if(arr.length === 0){ alert('No data to export'); return; }
-  const out = arr.map(st=>{
-    const o = {Name: st.name, Sex: st.sex, Class: st._savedClass || classSelect.value, Year: st._savedYear || (yearSelect.value==='custom'?customYearEl.value:yearSelect.value), Total: st.total, Status: st.status, Position: st._position||''};
-    SUBJECT_KEYS.forEach(k=>{ o[`${k.toUpperCase()}_MARK`] = st[k]||0; o[`${k.toUpperCase()}_GRD`] = st[`${k}_grd`]||''; o[`${k.toUpperCase()}_RMK`] = st[`${k}_rmk`]||''; });
-    return o;
-  });
-  const ws = XLSX.utils.json_to_sheet(out);
-  const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, key);
-  XLSX.writeFile(wb, `${key}_results.xlsx`);
+    currentProfile = data;
+    settings = (await supabase.from('settings').select('*').limit(1).maybeSingle()).data || { school:'[School]', address:'', subscription_period:'30', started_at: nowISO(), reactivation_key: REACTIVATE_KEY };
+    $('schoolTitle').textContent = settings.school || '[School Name]';
+    $('schoolAddress').textContent = settings.address || '[School Address]';
+    $('authArea').classList.add('hidden'); $('app').classList.remove('hidden'); $('btnLogout').classList.remove('hidden');
+    $('roleBadge').textContent = `Role: ${currentProfile.role || 'user'}`;
+    startCountdown();
+    initYearOptions();
+    if(currentProfile.role === 'student'){ renderStudentOwnRecords(); } else { loadDataForSelection(); }
+  }catch(e){ console.error(e); alert('Login failed: '+e.message); }
 });
 
-/* ---------------- Word & PDF generation ---------------- */
-/* Build docx Document object (docx) */
-function buildDocxDocument(student){
-  const { Document, Paragraph, TextRun, Table, TableRow, TableCell, WidthType, AlignmentType } = docxLib;
-  const school = document.getElementById('schoolName').value || 'SCHOOL';
-  const subjectsOrdered = [
-    ['soc','Social Life Skills'],
-    ['agr','Agriculture'],
-    ['bk','B/Knowledge'],
-    ['bio','Biology'],
-    ['che','Chemistry'],
-    ['chi','Chichewa'],
-    ['eng','English'],
-    ['geo','Geography'],
-    ['his','History'],
-    ['mat','Mathematics'],
-    ['phy','Physics']
-  ];
-  const rows = [ new TableRow({ children:[
-    new TableCell({ children:[ new Paragraph({ text:'SUBJECT', bold:true }) ], width:{size:4000, type:WidthType.DXA} }),
-    new TableCell({ children:[ new Paragraph({ text:'MARKS', bold:true }) ] }),
-    new TableCell({ children:[ new Paragraph({ text:'GRADE', bold:true }) ] }),
-    new TableCell({ children:[ new Paragraph({ text:'REMARKS', bold:true }) ] })
-  ]})];
+$('btnLogout').addEventListener('click', ()=>{ currentProfile=null; $('app').classList.add('hidden'); $('viewer').classList.add('hidden'); $('authArea').classList.remove('hidden'); $('btnLogout').classList.add('hidden'); });
 
-  subjectsOrdered.forEach(([k,label])=>{
-    rows.push(new TableRow({ children:[
-      new TableCell({ children:[ new Paragraph(label) ] }),
-      new TableCell({ children:[ new Paragraph(String(student[k]||0)) ] }),
-      new TableCell({ children:[ new Paragraph(String(student[`${k}_grd`]||'')) ] }),
-      new TableCell({ children:[ new Paragraph(String(student[`${k}_rmk`]||'')) ] })
-    ]}));
-  });
-
-  rows.push(new TableRow({ children:[
-    new TableCell({ children:[ new Paragraph({ text:'TOTAL', bold:true }) ] }),
-    new TableCell({ children:[ new Paragraph(String(student.total||0)) ] }),
-    new TableCell({ children:[ new Paragraph('') ] }),
-    new TableCell({ children:[ new Paragraph('') ] })
-  ]}));
-
-  const table = new docxLib.Table({ rows, width:{ size:100, type:WidthType.PERCENTAGE } });
-
-  const doc = new Document({
-    sections:[{
-      properties:{},
-      children:[
-        new Paragraph({ children:[ new TextRun({ text: school, bold:true, size:28 }) ], alignment: AlignmentType.CENTER }),
-        new Paragraph({ text: '' }),
-        new Paragraph({ children:[
-          new TextRun({ text:`Name: `, bold:true }), new TextRun({ text: student.name || '' }),
-          new TextRun({ text:`   Class: `, bold:true }), new TextRun({ text: student._savedClass || classSelect.value }),
-          new TextRun({ text:`   Year: `, bold:true }), new TextRun({ text: student._savedYear || (yearSelect.value==='custom'?customYearEl.value:yearSelect.value) })
-        ]}),
-        new Paragraph({ text: '' }),
-        table,
-        new Paragraph({ text: '' }),
-        new Paragraph({ text: `Form teacher remark: ${student._formTeacherRemark || ''}` }),
-        new Paragraph({ text: `Head teacher remark: ${student._headTeacherRemark || ''}` })
-      ]
-    }]
-  });
-  return doc;
+/* --- subscription countdown --- */
+function remainingMs(){
+  if(!settings) return Infinity;
+  if(String(settings.subscription_period) === 'lifetime') return Infinity;
+  const start = new Date(settings.started_at).getTime();
+  const days = Number(settings.subscription_period || 30);
+  const exp = start + days*24*3600*1000;
+  return Math.max(0, exp - Date.now());
+}
+function startCountdown(){
+  setInterval(()=>{ const ms=remainingMs(); if(ms===Infinity) $('countdown').textContent='Subscription: Lifetime'; else if(ms<=0) $('countdown').textContent='Subscription: EXPIRED'; else { const t=Math.floor(ms/1000); const d=Math.floor(t/86400); let rem=t-d*86400; const h=Math.floor(rem/3600); rem-=h*3600; const m=Math.floor(rem/60); const s=rem-m*60; $('countdown').textContent = `Remaining: ${d}d ${h}h ${m}m ${s}s`; } },1000);
 }
 
-/* Build printable HTML for one student (single A4 page style) */
-function buildReportHTML(student){
-  const school = document.getElementById('schoolName').value || 'SCHOOL';
-  const className = student._savedClass || classSelect.value;
-  const year = student._savedYear || (yearSelect.value==='custom'?customYearEl.value:yearSelect.value);
-  const subjectsOrdered = [
-    ['soc','Social Life Skills'],
-    ['agr','Agriculture'],
-    ['bk','B/Knowledge'],
-    ['bio','Biology'],
-    ['che','Chemistry'],
-    ['chi','Chichewa'],
-    ['eng','English'],
-    ['geo','Geography'],
-    ['his','History'],
-    ['mat','Mathematics'],
-    ['phy','Physics']
-  ];
-  // placeholder SVG logo (replaceable)
-  const logoSVG = `<svg xmlns="http://www.w3.org/2000/svg" width="90" height="60"><rect rx="8" width="90" height="60" fill="#0b5ed7"/><text x="45" y="36" font-size="14" text-anchor="middle" fill="#fff" font-family="Arial">SCHOOL</text></svg>`;
+/* --- selectors --- */
+function initYearOptions(){
+  const start=2024,end=2040; $('selYear').innerHTML='';
+  for(let y=start;y<=end;y++){ const opt=document.createElement('option'); opt.value=String(y); opt.text=String(y); $('selYear').appendChild(opt); }
+  $('selYear').value = String(new Date().getFullYear());
+}
+['selClass','selYear','selTerm'].forEach(id=>{ $(id).addEventListener('change', ()=> { if(currentProfile && currentProfile.role==='student') renderStudentOwnRecords(); else loadDataForSelection(); })});
 
-  let html = `<div style="width:794px;padding:20px;font-family:Arial,sans-serif;font-size:12px;box-sizing:border-box;">
-    <div style="display:flex;align-items:center;justify-content:center;flex-direction:column;">
-      <div>${logoSVG}</div>
-      <h2 style="margin:6px 0 0 0">${escapeHtml(school)}</h2>
-      <div style="margin-top:6px">Class: ${escapeHtml(className)} &nbsp;&nbsp; Year: ${escapeHtml(year)}</div>
-    </div>
-
-    <div style="margin-top:12px"><strong>Name:</strong> ${escapeHtml(student.name)} &nbsp;&nbsp; <strong>Sex:</strong> ${escapeHtml(student.sex)} &nbsp;&nbsp; <strong>Position:</strong> ${student._position||''}</div>
-
-    <table style="width:100%;border-collapse:collapse;margin-top:8px;">
-      <thead>
-        <tr><th style="border:1px solid #ccc;padding:6px">Subject</th><th style="border:1px solid #ccc;padding:6px">Marks</th><th style="border:1px solid #ccc;padding:6px">Grade</th><th style="border:1px solid #ccc;padding:6px">Remark</th></tr>
-      </thead><tbody>`;
-
-  subjectsOrdered.forEach(([k,label])=>{
-    html += `<tr>
-      <td style="border:1px solid #ccc;padding:6px">${escapeHtml(label)}</td>
-      <td style="border:1px solid #ccc;padding:6px;text-align:center">${student[k]||0}</td>
-      <td style="border:1px solid #ccc;padding:6px;text-align:center">${student[`${k}_grd`]||''}</td>
-      <td style="border:1px solid #ccc;padding:6px;text-align:center">${student[`${k}_rmk`]||''}</td>
-    </tr>`;
-  });
-
-  html += `</tbody></table>
-    <div style="margin-top:8px"><strong>Total:</strong> ${student.total||0} &nbsp;&nbsp; <strong>Status:</strong> ${student.status||''}</div>
-    <div style="margin-top:12px"><strong>Form teacher remark:</strong> ${student._formTeacherRemark || ''}</div>
-    <div style="margin-top:8px"><strong>Head teacher remark:</strong> ${student._headTeacherRemark || ''}</div>
-    <div style="margin-top:40px">Head teacher signature: ____________________</div>
-  </div>`;
-  return html;
+/* --- Excel header matching helpers --- */
+function normalizeHdr(h){ return String(h||'').trim().toLowerCase().replace(/\s+/g,'').replace(/[^a-z0-9]/g,''); }
+function bestHeaderName(headers,candidates){
+  const map = headers.map(h=>({orig:h,n:normalizeHdr(h)}));
+  for(const c of candidates){ const n=c.toLowerCase().replace(/\s+/g,'').replace(/[^a-z0-9]/g,''); const found = map.find(m=>m.n===n); if(found) return found.orig; }
+  for(const c of candidates){ const n=c.toLowerCase().replace(/\s+/g,'').replace(/[^a-z0-9]/g,''); const found = map.find(m=>m.n.includes(n) || n.includes(m.n)); if(found) return found.orig; }
+  return null;
 }
 
-/* ---------- Progress overlay ---------- */
-function showProgress(show, text='Working...', pct=0){
-  overlay.classList.toggle('hidden', !show);
-  if(show){ progressText.textContent = text; progressBar.value = pct; }
+/* --- Upload/Open Excel --- */
+$('btnUpload').addEventListener('click', ()=> handleUpload(false));
+$('btnOpen').addEventListener('click', ()=> { if(!confirm('Replace existing data for selected Class/Year/Term?')) return; handleUpload(true); });
+
+async function handleUpload(replace=false){
+  if(!currentProfile){ alert('Login required'); return; }
+  if(remainingMs()<=0 && currentProfile.role !== 'admin'){ alert('Subscription expired. Contact admin.'); return; }
+  const f = $('fileInput').files[0];
+  if(!f){ alert('Choose a file'); return; }
+  if(uploading) return alert('Upload in progress');
+  uploading=true;
+  try{
+    const dataBuf = await f.arrayBuffer();
+    const wb = XLSX.read(dataBuf, { type:'array' });
+    const ws = wb.Sheets[wb.SheetNames[0]];
+    const rows = XLSX.utils.sheet_to_json(ws, { defval:'' });
+    if(!rows || !rows.length){ alert('No rows found'); uploading=false; return; }
+    const headers = Object.keys(rows[0]);
+    const nameHdr = bestHeaderName(headers, ['name','studentname','fullname','student','full name']);
+    const sexHdr = bestHeaderName(headers, ['sex','gender']);
+    const classHdr = bestHeaderName(headers, ['class','form']);
+    const yearHdr = bestHeaderName(headers, ['year','session']);
+    const termHdr = bestHeaderName(headers, ['term']);
+    const subjCandidates = {
+      eng:['eng','english'], phy:['phy','physics'], agr:['agr','agriculture','agri'], bio:['bio','biology'],
+      che:['che','chemistry'], chi:['chi','chichewa','chichewa','chi'], geo:['geo','geography'], mat:['mat','math','mathematics'],
+      soc:['soc','social','socialstudies'], his:['his','history'], bk:['bk','bible','bibleknowledge','bk']
+    };
+    const subjMap = {};
+    for(const sub in subjCandidates){ const hdr = bestHeaderName(headers, subjCandidates[sub]); if(hdr) subjMap[sub]=hdr; }
+    if(!nameHdr){ alert('Could not find Name column'); uploading=false; return; }
+    if(!subjMap['eng']){ alert('English column not found'); uploading=false; return; }
+    const cls = $('selClass').value, yr = $('selYear').value, term = $('selTerm').value; const key = `${cls}__${yr}__${term}`;
+    if(replace) localStore[key] = [];
+
+    // Remote replace if requested
+    if(replace && navigator.onLine && (currentProfile.role==='admin' || currentProfile.role==='teacher')){
+      try{ await supabase.from('students').delete().match({ class: cls, year: yr, term }); }catch(e){ console.warn('remote replace delete', e.message); }
+    }
+
+    localStore[key] = localStore[key] || [];
+    let imported=0;
+    for(const r of rows){
+      const name = r[nameHdr] || '';
+      if(!name || String(name).trim()==='') continue;
+      const s = { name:String(name).trim(), sex: sexHdr? String(r[sexHdr]).slice(0,1).toUpperCase() : '', _savedClass: classHdr? String(r[classHdr]) : cls, _savedYear: yearHdr? String(r[yearHdr]) : yr, _savedTerm: termHdr? String(r[termHdr]) : term, _marks:{} };
+      for(const sub of Object.keys(subjMap)){ s._marks[sub] = parseNum(r[subjMap[sub]]); }
+      localStore[key].push(s); imported++;
+      if(navigator.onLine && (currentProfile.role==='admin' || currentProfile.role==='teacher')){
+        try{
+          const ins = await supabase.from('students').insert([{ name:s.name, sex:s.sex, class:s._savedClass, year:s._savedYear, term:s._savedTerm, eng:s._marks.eng, phy:s._marks.phy, agr:s._marks.agr, bio:s._marks.bio, che:s._marks.che, chi:s._marks.chi, geo:s._marks.geo, mat:s._marks.mat, soc:s._marks.soc, his:s._marks.his, bk:s._marks.bk }]).select('id').maybeSingle();
+          if(ins && ins.data && ins.data.id) s._id = ins.data.id;
+        }catch(e){ console.warn('remote insert', e.message); }
+      }
+    }
+    localStorage.setItem(LOCAL_STORE, JSON.stringify(localStore));
+    computeKeyAndRender(key);
+    alert(`Imported ${imported} rows`);
+  }catch(err){ console.error(err); alert('Failed to parse upload.'); }
+  uploading=false; $('fileInput').value='';
 }
 
-/* ---------- Export helpers ---------- */
-
-/* Export merged Word (multi-page) */
-async function exportWordMerged(students, filename){
-  if(!students.length) return alert('No students selected');
-  showProgress(true, 'Building merged Word...', 5);
-  const allChildren = [];
-  for(let i=0;i<students.length;i++){
-    const doc = buildDocxDocument(students[i]);
-    const sec = doc.Sections && doc.Sections[0];
-    if(sec && sec.children) allChildren.push(...sec.children);
-    if(i < students.length - 1) allChildren.push(new docxLib.Paragraph({ children:[ new docxLib.TextRun({ text:'', break:1 }) ] }));
+/* --- Manual add --- */
+$('btnAdd').addEventListener('click', async ()=>{
+  if(remainingMs()<=0 && currentProfile.role !== 'admin'){ alert('Subscription expired. Contact admin.'); return; }
+  const cls = $('selClass').value, yr = $('selYear').value, term = $('selTerm').value;
+  const key = `${cls}__${yr}__${term}`;
+  const s = { name: $('inName').value.trim(), sex: ($('inSex').value||'').slice(0,1).toUpperCase(), _savedClass:cls, _savedYear:yr, _savedTerm:term, _marks:{} };
+  s._marks.eng = parseNum($('inEng').value); s._marks.phy = parseNum($('inPhy').value); s._marks.agr = parseNum($('inAgr').value); s._marks.bio = parseNum($('inBio').value);
+  s._marks.che = parseNum($('inChe').value); s._marks.chi = parseNum($('inChi').value); s._marks.geo = parseNum($('inGeo').value); s._marks.mat = parseNum($('inMat').value);
+  s._marks.soc = parseNum($('inSoc').value); s._marks.his = parseNum($('inHis').value); s._marks.bk = parseNum($('inBK').value);
+  if(!s.name){ alert('Enter student name'); return; }
+  localStore[key] = localStore[key] || []; localStore[key].push(s); localStorage.setItem(LOCAL_STORE, JSON.stringify(localStore));
+  if(navigator.onLine && (currentProfile.role==='admin' || currentProfile.role==='teacher')){
+    try{
+      const ins = await supabase.from('students').insert([{ name:s.name, sex:s.sex, class:s._savedClass, year:s._savedYear, term:s._savedTerm, eng:s._marks.eng, phy:s._marks.phy, agr:s._marks.agr, bio:s._marks.bio, che:s._marks.che, chi:s._marks.chi, geo:s._marks.geo, mat:s._marks.mat, soc:s._marks.soc, his:s._marks.his, bk:s._marks.bk }]).select('id').maybeSingle();
+      if(ins && ins.data && ins.data.id) s._id = ins.data.id;
+    }catch(e){ console.warn('sync add', e.message); }
   }
-  const merged = new docxLib.Document({ sections:[{ children: allChildren }] });
-  const blob = await docxLib.Packer.toBlob(merged);
-  const url = URL.createObjectURL(blob);
-  try{ window.open(url, '_blank'); } catch(e){}
-  const a = document.createElement('a'); a.href = url; a.download = filename; a.click();
-  setTimeout(()=>URL.revokeObjectURL(url),15000);
-  showProgress(false);
+  computeKeyAndRender(key);
+  ['inName','inEng','inPhy','inAgr','inBio','inChe','inChi','inGeo','inMat','inSoc','inHis','inBK'].forEach(id=>{ if($(id)) $(id).value=''; });
+});
+
+/* --- grading rules & compute --- */
+function grade12(m){ if(m===null) return {grd:'AB',rmk:'Absent'}; if(m>=85) return {grd:'A',rmk:'Excellent'}; if(m>=75) return {grd:'B',rmk:'Very good'}; if(m>=70) return {grd:'C',rmk:'Good'}; if(m>=40) return {grd:'D',rmk:'Pass'}; return {grd:'F',rmk:'Fail'}; }
+function grade34(m){ if(m===null) return {grd:'AB',rmk:'Absent'}; if(m>=85) return {grd:'1',rmk:'Distinction'}; if(m>=75) return {grd:'2',rmk:'Distinction'}; if(m>=70) return {grd:'3',rmk:'Strong Credit'}; if(m>=60) return {grd:'4',rmk:'Strong Credit'}; if(m>=55) return {grd:'5',rmk:'Credit'}; if(m>=50) return {grd:'6',rmk:'Credit'}; if(m>=45) return {grd:'7',rmk:'Pass'}; if(m>=40) return {grd:'8',rmk:'Pass'}; return {grd:'9',rmk:'Fail'}; }
+
+function computeKeyAndRender(key){
+  localStore[key] = localStore[key] || [];
+  const arr = localStore[key];
+  arr.forEach(s=>{
+    s._marks = s._marks || {};
+    SUBJECTS.forEach(sub=>{
+      if(s._marks[sub] !== undefined){
+        if(s._marks[sub] !== null) s._marks[sub] = Math.round(s._marks[sub]);
+      } else {
+        s._marks[sub] = parseNum(s[sub] !== undefined ? s[sub] : null);
+      }
+    });
+    s.total = SUBJECTS.reduce((a,sub)=> a + ((s._marks[sub]===null||s._marks[sub]===undefined)?0:s._marks[sub]), 0);
+    const is12 = (s._savedClass==='Form1' || s._savedClass==='Form2');
+    SUBJECTS.forEach(sub=>{
+      const m = s._marks[sub];
+      const g = is12 ? grade12(m) : grade34(m);
+      s[`${sub}_grd`] = g.grd; s[`${sub}_rmk`] = g.rmk;
+    });
+    const passedCount = SUBJECTS.reduce((a,sub)=> a + ((s._marks[sub]!==null && s._marks[sub]>=PASS_MARK)?1:0), 0);
+    const engPassed = (s._marks['eng']!==null && s._marks['eng']>=PASS_MARK);
+    s.status = (passedCount >= 6 && engPassed) ? 'Passed' : 'Failed';
+    s._formRemark = s.status==='Passed' ? 'Has Passed' : 'Has Failed';
+    s._headRemark = s.status==='Passed' ? 'Congratulations for passing, keep it up.' : 'You need to improve to pass next time';
+    s.sex = (s.sex||'').toString().toUpperCase().slice(0,1);
+  });
+  // overall rank (dense)
+  const clones = arr.map((it,i)=>({i,val:it.total}));
+  clones.sort((a,b)=> b.val - a.val);
+  let last=null, r=0; const map={};
+  clones.forEach(c=>{ if(c.val !== last){ r++; last=c.val;} map[c.i] = (c.val===null?'':r); });
+  arr.forEach((s,idx)=> s._position = map[idx] || '');
+  // per-subject rank
+  SUBJECTS.forEach(sub=>{
+    const arr2 = arr.map((it,i)=>({i,val:(it._marks[sub]===null||it._marks[sub]===undefined)? null: it._marks[sub]}));
+    arr2.sort((a,b)=>{ if(a.val===null && b.val===null) return 0; if(a.val===null) return 1; if(b.val===null) return -1; return b.val - a.val; });
+    let l=null, rr=0; const m2={};
+    arr2.forEach(c=>{ if(c.val!==l){ rr++; l=c.val;} m2[c.i] = (c.val===null?'':rr); });
+    arr.forEach((s,i)=> s[`${sub}_pos`] = m2[i] || '');
+  });
+  localStorage.setItem(LOCAL_STORE, JSON.stringify(localStore));
+  renderTableForKey(key);
 }
 
-/* Export each student as individual Word files */
-async function exportWordEach(students){
-  if(!students.length) return alert('No students selected');
-  showProgress(true,'Building individual Word files...',5);
-  for(let i=0;i<students.length;i++){
-    const doc = buildDocxDocument(students[i]);
-    const blob = await docxLib.Packer.toBlob(doc);
-    const url = URL.createObjectURL(blob);
-    try{ window.open(url, '_blank'); } catch(e){}
-    const a = document.createElement('a'); a.href = url; a.download = `${(students[i].name||'student').replaceAll(' ','_')}_report.docx`; a.click();
-    setTimeout(()=>URL.revokeObjectURL(url),15000);
-    showProgress(true, `Creating Word files... (${i+1}/${students.length})`, Math.round((i+1)/students.length*100));
-    await new Promise(r=>setTimeout(r,80));
+/* --- render table --- */
+function renderTableForKey(key){
+  localStore[key] = localStore[key] || [];
+  const arr = localStore[key];
+  arr.sort((a,b)=> (b.total||0) - (a.total||0));
+  const tbody = document.querySelector('#mainTable tbody'); tbody.innerHTML = '';
+  arr.forEach((s, idx)=>{
+    const mk = sub => (s._marks && (s._marks[sub]===null||s._marks[sub]===undefined) ? 'AB' : s._marks[sub]);
+    const tr = document.createElement('tr');
+    tr.innerHTML = `<td>${idx+1}</td><td>${s._position||''}</td><td style="text-align:left">${escapeHtml(s.name||'')}</td><td>${escapeHtml(s.sex||'')}</td><td>${escapeHtml(s._savedClass||'')}</td><td>${escapeHtml(s._savedYear||'')}</td><td>${escapeHtml(s._savedTerm||'')}</td>
+      <td>${escapeHtml(String(mk('eng')))}</td><td>${escapeHtml(String(mk('phy')))}</td><td>${escapeHtml(String(mk('agr')))}</td><td>${escapeHtml(String(mk('bio')))}</td><td>${escapeHtml(String(mk('che')))}</td><td>${escapeHtml(String(mk('chi')))}</td><td>${escapeHtml(String(mk('geo')))}</td><td>${escapeHtml(String(mk('mat')))}</td><td>${escapeHtml(String(mk('soc')))}</td><td>${escapeHtml(String(mk('his')))}</td><td>${escapeHtml(String(mk('bk')))}</td>
+      <td>${s.total||0}</td><td>${s.status||''}</td>
+      <td><button class="small editBtn" data-idx="${idx}">Edit</button> ${currentProfile && currentProfile.role==='admin' ? `<button class="small danger rmBtn" data-idx="${idx}">Remove</button>` : '' }</td>`;
+    tbody.appendChild(tr);
+  });
+  // stats
+  const total = arr.length;
+  const boys = arr.filter(s=>s.sex==='M').length;
+  const girls = arr.filter(s=>s.sex==='F').length;
+  const passed = arr.filter(s=>s.status==='Passed').length;
+  $('stat_total').innerHTML = `Total Enrolled<br><strong>${total}</strong>`;
+  $('stat_boys').innerHTML = `Boys<br><strong>${boys}</strong>`;
+  $('stat_girls').innerHTML = `Girls<br><strong>${girls}</strong>`;
+  $('stat_pass').innerHTML = `# Passed<br><strong>${passed}</strong>`;
+  $('stat_fail').innerHTML = `# Failed<br><strong>${total - passed}</strong>`;
+}
+
+/* --- edit/remove handlers --- */
+document.querySelector('#mainTable tbody').addEventListener('click', async (e)=>{
+  const ed = e.target.closest('button.editBtn'); if(ed){ openEditModal(Number(ed.dataset.idx)); return; }
+  const rm = e.target.closest('button.rmBtn'); if(rm){ const idx=Number(rm.dataset.idx); const key = `${$('selClass').value}__${$('selYear').value}__${$('selTerm').value}`; if(!confirm('Remove student?')) return; const arr = localStore[key]||[]; const rec = arr[idx]; arr.splice(idx,1); localStorage.setItem(LOCAL_STORE, JSON.stringify(localStore)); if(navigator.onLine){ try{ if(rec._id){ await supabase.from('students').delete().eq('id', rec._id); } else { await supabase.from('students').delete().match({ name: rec.name, class: rec._savedClass, year: rec._savedYear, term: rec._savedTerm }); } }catch(e){ console.warn(e.message); } } computeKeyAndRender(key); }
+});
+
+function openEditModal(idx){
+  const key = `${$('selClass').value}__${$('selYear').value}__${$('selTerm').value}`; const arr = localStore[key]||[]; if(!arr[idx]) return alert('Not found');
+  editing = { key, idx, origId: arr[idx]._id || null, orig: { name: arr[idx].name, class: arr[idx]._savedClass, year: arr[idx]._savedYear, term: arr[idx]._savedTerm } };
+  const s = arr[idx];
+  $('editName').value = s.name||''; $('editSex').value = s.sex||'';
+  $('editEng').value = (s._marks && s._marks.eng!==null && s._marks.eng!==undefined)? s._marks.eng : 'AB';
+  $('editPhy').value = (s._marks && s._marks.phy!==null && s._marks.phy!==undefined)? s._marks.phy : 'AB';
+  $('editAgr').value = (s._marks && s._marks.agr!==null && s._marks.agr!==undefined)? s._marks.agr : 'AB';
+  $('editBio').value = (s._marks && s._marks.bio!==null && s._marks.bio!==undefined)? s._marks.bio : 'AB';
+  $('editChe').value = (s._marks && s._marks.che!==null && s._marks.che!==undefined)? s._marks.che : 'AB';
+  $('editChi').value = (s._marks && s._marks.chi!==null && s._marks.chi!==undefined)? s._marks.chi : 'AB';
+  $('editGeo').value = (s._marks && s._marks.geo!==null && s._marks.geo!==undefined)? s._marks.geo : 'AB';
+  $('editMat').value = (s._marks && s._marks.mat!==null && s._marks.mat!==undefined)? s._marks.mat : 'AB';
+  $('editSoc').value = (s._marks && s._marks.soc!==null && s._marks.soc!==undefined)? s._marks.soc : 'AB';
+  $('editHis').value = (s._marks && s._marks.his!==null && s._marks.his!==undefined)? s._marks.his : 'AB';
+  $('editBK').value = (s._marks && s._marks.bk!==null && s._marks.bk!==undefined)? s._marks.bk : 'AB';
+  $('editNotes').value = s._teacherNotes || '';
+  $('overlay').classList.remove('hidden'); $('editModal').classList.remove('hidden');
+}
+$('cancelEdit').addEventListener('click', ()=>{ editing=null; $('overlay').classList.add('hidden'); $('editModal').classList.add('hidden'); });
+$('saveEdit').addEventListener('click', async ()=>{
+  if(!editing) return;
+  const arr = localStore[editing.key]||[]; const s = arr[editing.idx];
+  s.name = $('editName').value.trim(); s.sex = $('editSex').value;
+  s._marks.eng = parseNum($('editEng').value); s._marks.phy = parseNum($('editPhy').value); s._marks.agr = parseNum($('editAgr').value); s._marks.bio = parseNum($('editBio').value);
+  s._marks.che = parseNum($('editChe').value); s._marks.chi = parseNum($('editChi').value); s._marks.geo = parseNum($('editGeo').value); s._marks.mat = parseNum($('editMat').value);
+  s._marks.soc = parseNum($('editSoc').value); s._marks.his = parseNum($('editHis').value); s._marks.bk = parseNum($('editBK').value);
+  s._teacherNotes = $('editNotes').value.trim();
+  localStorage.setItem(LOCAL_STORE, JSON.stringify(localStore));
+  if(navigator.onLine){
+    try{
+      const payload = { eng:s._marks.eng, phy:s._marks.phy, agr:s._marks.agr, bio:s._marks.bio, che:s._marks.che, chi:s._marks.chi, geo:s._marks.geo, mat:s._marks.mat, soc:s._marks.soc, his:s._marks.his, bk:s._marks.bk, teacher_notes: s._teacherNotes, name: s.name, sex: s.sex };
+      if(arr[editing.idx]._id){
+        await supabase.from('students').update(payload).eq('id', arr[editing.idx]._id);
+      } else {
+        await supabase.from('students').update(payload).match({ name: editing.orig.name, class: editing.orig.class, year: editing.orig.year, term: editing.orig.term });
+      }
+    }catch(e){ console.warn('update remote', e.message); }
   }
-  showProgress(false);
+  computeKeyAndRender(editing.key); editing=null; $('overlay').classList.add('hidden'); $('editModal').classList.add('hidden');
+});
+
+/* --- search --- */
+$('searchBox').addEventListener('input', e=>{
+  const q = e.target.value.trim().toLowerCase();
+  document.querySelectorAll('#mainTable tbody tr').forEach(tr=>{ const name = tr.cells[2]?.textContent?.toLowerCase()||''; tr.style.display = name.includes(q) ? '' : 'none'; });
+});
+
+/* --- Export Excel for key --- */
+function exportExcelForKey(key){
+  const arr = localStore[key] || []; if(!arr.length) return null;
+  const out = arr.map(s=>{ const o={ Name:s.name, Sex:s.sex, Class:s._savedClass, Year:s._savedYear, Term:s._savedTerm, Total:s.total, Status:s.status, Position:s._position||'' }; SUBJECTS.forEach(sub=>{ o[SUBJECT_LABELS[sub]+'_Marks'] = (s._marks && s._marks[sub]!==null && s._marks[sub]!==undefined) ? s._marks[sub] : 'AB'; o[SUBJECT_LABELS[sub]+'_Grade'] = s[`${sub}_grd`]; o[SUBJECT_LABELS[sub]+'_Pos'] = s[`${sub}_pos`]||''; o[SUBJECT_LABELS[sub]+'_Rmk'] = s[`${sub}_rmk`]; }); return o; });
+  const ws = XLSX.utils.json_to_sheet(out); const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Results'); return {wb, filename: `${key}_results.xlsx`};
+}
+$('btnExportExcel').addEventListener('click', ()=>{ const key = `${$('selClass').value}__${$('selYear').value}__${$('selTerm').value}`; const res = exportExcelForKey(key); if(!res) return alert('No data to export'); XLSX.writeFile(res.wb, res.filename); });
+
+/* --- Stats modal (build subject stats & charts) --- */
+$('btnExportStats').addEventListener('click', ()=> showSubjectStats());
+$('closeStats').addEventListener('click', ()=>{ $('overlay').classList.add('hidden'); $('statsModal').classList.add('hidden'); if(statsChartInstance){ statsChartInstance.destroy(); statsChartInstance=null; } });
+
+function showSubjectStats(){
+  const key = `${$('selClass').value}__${$('selYear').value}__${$('selTerm').value}`; const arr = localStore[key]||[]; if(!arr.length){ alert('No data'); return; }
+  const is12 = ($('selClass').value==='Form1' || $('selClass').value==='Form2'); const gradesList = is12? ['A','B','C','D','F'] : ['1','2','3','4','5','6','7','8','9'];
+  const rows = [];
+  const averages = [];
+  SUBJECTS.forEach(sub=>{ const marks = arr.map(s=> (s._marks && (s._marks[sub]!==null && s._marks[sub]!==undefined))? s._marks[sub] : null).filter(v=>v!==null); const avg = marks.length? Math.round(marks.reduce((a,b)=>a+b,0)/marks.length) : 0; const high = marks.length? Math.max(...marks) : 0; const low = marks.length? Math.min(...marks) : 0; const dist = {}; gradesList.forEach(g=>dist[g]=0); arr.forEach(s=>{ const g = s[`${sub}_grd`]; if(g && dist[g]!==undefined) dist[g]++; }); rows.push({subject:SUBJECT_LABELS[sub], avg, high, low, dist}); averages.push(avg); });
+  let html = `<div style="margin-bottom:8px"><strong>Class:</strong> ${$('selClass').value} &nbsp; <strong>Year:</strong> ${$('selYear').value} &nbsp; <strong>Term:</strong> ${$('selTerm').value}</div>`;
+  html += '<table style="width:100%;border-collapse:collapse"><thead><tr><th>Subject</th><th>Average</th><th>Highest</th><th>Lowest</th><th>Grade distribution</th></tr></thead><tbody>';
+  rows.forEach(r=>{ const distStr = Object.entries(r.dist).map(([k,v])=>`${k}:${v}`).join(' | '); html += `<tr><td style="text-align:left">${r.subject}</td><td>${r.avg}</td><td>${r.high}</td><td>${r.low}</td><td style="text-align:left">${distStr}</td></tr>`; });
+  html += '</tbody></table>';
+  $('statsContent').innerHTML = html; $('overlay').classList.remove('hidden'); $('statsModal').classList.remove('hidden');
+
+  // Chart
+  const ctx = $('statsChart').getContext('2d');
+  if(statsChartInstance){ statsChartInstance.destroy(); }
+  statsChartInstance = new Chart(ctx, {
+    type: 'bar',
+    data: { labels: SUBJECTS.map(s=>SUBJECT_LABELS[s]), datasets: [{ label:'Average', data: averages, backgroundColor: 'rgba(11,94,215,0.7)' }] },
+    options: { responsive: true, plugins:{ legend:{ display:false } }, scales:{ y:{ beginAtZero:true, max:100 } } }
+  });
 }
 
-/* Export merged PDF (multi-page) */
-async function exportPdfMerged(students, filename){
-  if(!students.length) return alert('No students selected');
-  showProgress(true,'Building merged PDF...',5);
+/* --- Reports (single page per student) and export --- */
+function buildReportHTML(student, key){
+  const school = settings?.school || '[School]'; const addr = settings?.address || '';
+  const classStr = student._savedClass || key?.split('__')[0] || $('selClass').value || '';
+  const year = student._savedYear || key?.split('__')[1] || $('selYear').value || '';
+  const term = student._savedTerm || key?.split('__')[2] || $('selTerm').value || '';
+  const title = `${year} ${classStr.toUpperCase()} ${term.toUpperCase()} EXAMINATION RESULTS`;
+  const enrollCount = (localStore[`${classStr}__${year}__${term}`]||localStore[key]||[]).length;
+  const header = `<div style="text-align:center"><div style="font-weight:700;font-size:18px">${escapeHtml(school)}</div><div style="font-size:13px;margin-top:4px">${escapeHtml(addr)}</div><div style="margin-top:8px;font-weight:700">${title}</div></div><hr style="margin-top:10px"/><div style="margin-top:8px"><div><strong>Name of Student:</strong> ${escapeHtml(student.name)} &nbsp;&nbsp; <strong>Form:</strong> ${escapeHtml(classStr)} &nbsp;&nbsp; <strong>Sex:</strong> ${escapeHtml(student.sex)}</div><div style="margin-top:4px"><strong>Class Enrollment:</strong> ${enrollCount} &nbsp;&nbsp; <strong>Position:</strong> ${student._position||''} &nbsp;&nbsp; <strong>Term:</strong> ${escapeHtml(term)} &nbsp;&nbsp; <strong>Year:</strong> ${escapeHtml(year)}</div></div><hr style="margin-top:10px"/>`;
+  const order = ['eng','phy','agr','bio','che','chi','geo','mat','soc','his','bk'];
+  let table = `<table style="width:100%;border-collapse:collapse;margin-top:8px;font-size:12px"><thead><tr><th style="border:1px solid #ccc;padding:6px">Subject</th><th style="border:1px solid #ccc;padding:6px">Total(100)</th><th style="border:1px solid #ccc;padding:6px">Grade</th><th style="border:1px solid #ccc;padding:6px">Position</th><th style="border:1px solid #ccc;padding:6px">Remarks</th></tr></thead><tbody>`;
+  order.forEach(sub=>{ const mark = (student._marks && (student._marks[sub]!==null && student._marks[sub]!==undefined)) ? student._marks[sub] : 'AB'; table += `<tr><td style="border:1px solid #ccc;padding:6px;text-align:left">${escapeHtml(SUBJECT_LABELS[sub])}</td><td style="border:1px solid #ccc;padding:6px;text-align:center">${escapeHtml(String(mark))}</td><td style="border:1px solid #ccc;padding:6px;text-align:center">${escapeHtml(student[`${sub}_grd`]||'')}</td><td style="border:1px solid #ccc;padding:6px;text-align:center">${escapeHtml(String(student[`${sub}_pos`]||''))}</td><td style="border:1px solid #ccc;padding:6px;text-align:center">${escapeHtml(student[`${sub}_rmk`]||'')}</td></tr>`; });
+  table += `</tbody></table>`;
+  const scale12 = `<div style="margin-top:10px"><strong>Grade scale (Form 1-2):</strong> A:85-100 (Excellent), B:75-84 (Very good), C:70-74 (Good), D:40-69 (Pass), F:0-39 (Fail)</div>`;
+  const scale34 = `<div style="margin-top:6px"><strong>Grade scale (Form 3-4):</strong> 1:85-100 (Distinction), 2:75-84 (Distinction), 3:70-74 (Strong Credit), 4:60-69 (Strong Credit), 5:55-59 (Credit), 6:50-54 (Credit), 7:45-49 (Pass), 8:40-44 (Pass), 9:0-39 (Fail)</div>`;
+  const footer = `<div style="margin-top:10px"><strong>Total:</strong> ${student.total||0} | <strong>Average:</strong> ${student.total? Math.round((student.total/SUBJECTS.length)*100)/100 : 0} | <strong>Class Position:</strong> ${student._position||''} | <strong>Status:</strong> ${student.status||''}</div><hr style="margin-top:10px"/><div style="margin-top:8px"><strong>Form Teacher Remarks:</strong> ${escapeHtml(student._formRemark||'')}</div><div style="margin-top:6px"><strong>Head Teacher Remarks:</strong> ${escapeHtml(student._headRemark||'')}</div><div style="margin-top:12px">Date: ${new Date().toLocaleDateString()}</div><div style="margin-top:30px">Signature: ____________________________</div>`;
+  return `<div class="report-page">${header}${table}${scale12}${scale34}${footer}</div>`;
+}
+
+$('btnExportAllPDF').addEventListener('click', async ()=>{
+  const key = `${$('selClass').value}__${$('selYear').value}__${$('selTerm').value}`; const arr = localStore[key]||[]; if(!arr.length) return alert('No data');
+  const container = $('reportArea'); container.innerHTML=''; arr.forEach((s,i)=>{ container.innerHTML += buildReportHTML(s, key); if(i < arr.length-1) container.innerHTML += '<div style="page-break-after:always"></div>'; });
+  await new Promise(r=>setTimeout(r,300));
+  const opt = { margin:0.4, filename:`${key}_reports.pdf`, image:{type:'jpeg',quality:0.98}, html2canvas:{scale:2}, jsPDF:{unit:'in',format:'a4',orientation:'portrait'} };
+  const worker = html2pdf().set(opt).from(container);
+  const pdfBlob = await worker.toPdf().output('blob');
+  const url = URL.createObjectURL(pdfBlob);
+  try{ window.open(url,'_blank'); }catch(_){}
+  const a = document.createElement('a'); a.href = url; a.download = `${key}_reports.pdf`; a.click();
+  setTimeout(()=>URL.revokeObjectURL(url),30000); container.innerHTML='';
+});
+
+/* --- viewer --- */
+$('btnViewer').addEventListener('click', ()=>{ $('app').classList.add('hidden'); $('viewer').classList.remove('hidden'); loadViewer(); });
+$('viewerBack').addEventListener('click', ()=>{ $('viewer').classList.add('hidden'); $('app').classList.remove('hidden'); });
+
+function loadViewer(){
+  const cls = $('selClass').value, yr = $('selYear').value, term = $('selTerm').value;
+  const key = `${cls}__${yr}__${term}`; const arr = localStore[key]||[];
+  if(!arr.length){ $('viewerArea').innerHTML = '<div class="smallMuted">No records</div>'; return; }
+  let html = '<table style="width:100%;border-collapse:collapse"><thead><tr><th>Pos</th><th>Name</th><th>Sex</th><th>Total</th><th>Status</th></tr></thead><tbody>';
+  arr.sort((a,b)=> (b.total||0) - (a.total||0)).forEach(r=> html += `<tr><td>${r._position||''}</td><td style="text-align:left">${escapeHtml(r.name)}</td><td>${escapeHtml(r.sex)}</td><td>${r.total||0}</td><td>${r.status||''}</td></tr>`);
+  html += '</tbody></table>';
+  $('viewerArea').innerHTML = html;
+}
+
+// Viewer exports
+$('viewerExportPDF').addEventListener('click', async ()=>{
+  const cls = $('selClass').value, yr = $('selYear').value, term = $('selTerm').value;
+  const key = `${cls}__${yr}__${term}`; const arr = localStore[key]||[]; if(!arr.length) return alert('No data');
   const container = document.createElement('div');
   container.style.width = '794px';
-  container.style.boxSizing = 'border-box';
-  students.forEach((st, idx)=>{
-    container.innerHTML += buildReportHTML(st);
-    if(idx < students.length - 1) container.innerHTML += '<div style="page-break-after:always;"></div>';
-  });
-  const opt = { margin:0.4, filename: filename, image:{type:'jpeg',quality:0.98}, html2canvas:{scale:2}, jsPDF:{unit:'in',format:'a4',orientation:'portrait'} };
+  container.innerHTML = `<div style=\"text-align:center;font-weight:700;margin-bottom:8px\">${escapeHtml(cls)} - ${escapeHtml(yr)} - ${escapeHtml(term)} (Viewer)</div>` + $('viewerArea').innerHTML;
+  const opt = { margin:0.4, filename:`${key}_viewer.pdf`, image:{type:'jpeg',quality:0.98}, html2canvas:{scale:2}, jsPDF:{unit:'in',format:'a4',orientation:'portrait'} };
   const blob = await html2pdf().set(opt).from(container).toPdf().output('blob');
   const url = URL.createObjectURL(blob);
-  try{ window.open(url, '_blank'); } catch(e){}
-  const a = document.createElement('a'); a.href = url; a.download = filename; a.click();
-  setTimeout(()=>URL.revokeObjectURL(url),15000);
-  showProgress(false);
+  try{ window.open(url,'_blank'); }catch(_){}
+  const a = document.createElement('a'); a.href = url; a.download = `${key}_viewer.pdf`; a.click();
+  setTimeout(()=>URL.revokeObjectURL(url),20000);
+});
+
+$('viewerExportWord').addEventListener('click', async ()=>{
+  const cls = $('selClass').value, yr = $('selYear').value, term = $('selTerm').value;
+  const key = `${cls}__${yr}__${term}`; const arr = localStore[key]||[]; if(!arr.length) return alert('No data');
+  const { Document, Packer, Paragraph, Table, TableRow, TableCell, AlignmentType, WidthType } = docx;
+  const rows = [ new TableRow({ children:[
+    new TableCell({ children:[ new Paragraph('Pos') ] }),
+    new TableCell({ children:[ new Paragraph('Name') ] }),
+    new TableCell({ children:[ new Paragraph('Sex') ] }),
+    new TableCell({ children:[ new Paragraph('Total') ] }),
+    new TableCell({ children:[ new Paragraph('Status') ] })
+  ]}) ];
+  const clone = [...arr].sort((a,b)=> (b.total||0)-(a.total||0));
+  clone.forEach(st=> rows.push(new TableRow({ children:[
+    new TableCell({ children:[ new Paragraph(String(st._position||'')) ] }),
+    new TableCell({ children:[ new Paragraph(st.name||'') ] }),
+    new TableCell({ children:[ new Paragraph(st.sex||'') ] }),
+    new TableCell({ children:[ new Paragraph(String(st.total||0)) ] }),
+    new TableCell({ children:[ new Paragraph(st.status||'') ] })
+  ]})) );
+  const table = new Table({ rows, width:{ size: 100, type: WidthType.PERCENTAGE } });
+  const doc = new Document({ sections:[{ children:[ new Paragraph({ text:`${cls} ${yr} ${term} | Viewer`, alignment: AlignmentType.CENTER }), new Paragraph(''), table ] }] });
+  const blob = await Packer.toBlob(doc);
+  const url = URL.createObjectURL(blob);
+  try{ window.open(url,'_blank'); }catch(_){}
+  const a = document.createElement('a'); a.href = url; a.download = `${key}_viewer.docx`; a.click();
+  setTimeout(()=>URL.revokeObjectURL(url),20000);
+});
+
+/* --- student portal (only own) --- */
+async function renderStudentOwnRecords(){
+  const cls = $('selClass').value, yr = $('selYear').value, term = $('selTerm').value;
+  const key = `${cls}__${yr}__${term}`;
+  if(navigator.onLine){
+    try{
+      const { data } = await supabase.from('students').select('*').eq('name', currentProfile.name).eq('class', cls).eq('year', yr).eq('term', term).limit(1);
+      if(!data || data.length===0){ computeKeyAndRender(key); return; }
+      const s = data[0];
+      localStore[key] = [{ _id:s.id, name:s.name, sex:s.sex, _savedClass:s.class, _savedYear:s.year, _savedTerm:s.term, _marks:{ eng:s.eng, phy:s.phy, agr:s.agr, bio:s.bio, che:s.che, chi:s.chi, geo:s.geo, mat:s.mat, soc:s.soc, his:s.his, bk:s.bk }, _teacherNotes: s.teacher_notes || '' }];
+      localStorage.setItem(LOCAL_STORE, JSON.stringify(localStore));
+      computeKeyAndRender(key); return;
+    }catch(e){ console.warn(e.message); }
+  }
+  computeKeyAndRender(key);
 }
 
-/* Export individual PDFs */
-async function exportPdfEach(students){
-  if(!students.length) return alert('No students selected');
-  showProgress(true,'Generating PDFs...',5);
-  for(let i=0;i<students.length;i++){
-    const st = students[i];
-    reportContainer.innerHTML = buildReportHTML(st);
-    const opt = { margin:0.4, filename: `${(st.name||'student').replaceAll(' ','_')}_report.pdf`, image:{type:'jpeg',quality:0.98}, html2canvas:{scale:2}, jsPDF:{unit:'in',format:'a4',orientation:'portrait'} };
-    const blob = await html2pdf().set(opt).from(reportContainer).toPdf().output('blob');
-    const url = URL.createObjectURL(blob);
-    try{ window.open(url, '_blank'); } catch(e){}
-    const a = document.createElement('a'); a.href = url; a.download = `${(st.name||'student').replaceAll(' ','_')}_report.pdf`; a.click();
-    setTimeout(()=>URL.revokeObjectURL(url),15000);
-    reportContainer.innerHTML = '';
-    showProgress(true, `Generating PDFs... (${i+1}/${students.length})`, Math.round((i+1)/students.length*100));
-    await new Promise(r=>setTimeout(r,150));
+/* --- load data for selection (admin/teacher) --- */
+async function loadDataForSelection(){
+  const cls = $('selClass').value, yr = $('selYear').value, term = $('selTerm').value;
+  const key = `${cls}__${yr}__${term}`;
+  if(navigator.onLine && (currentProfile.role==='admin' || currentProfile.role==='teacher')){
+    try{
+      const { data } = await supabase.from('students').select('*').eq('class', cls).eq('year', yr).eq('term', term);
+      if(data){ localStore[key] = (data||[]).map(s=>({ _id:s.id, name:s.name, sex:s.sex, _savedClass:s.class, _savedYear:s.year, _savedTerm:s.term, _marks:{ eng:s.eng, phy:s.phy, agr:s.agr, bio:s.bio, che:s.che, chi:s.chi, geo:s.geo, mat:s.mat, soc:s.soc, his:s.his, bk:s.bk }, _teacherNotes: s.teacher_notes||'' })); localStorage.setItem(LOCAL_STORE, JSON.stringify(localStore)); }
+    }catch(e){ console.warn('load remote', e.message); }
   }
-  showProgress(false);
+  computeKeyAndRender(key);
 }
 
-/* ZIP: Excel + Word per student */
-document.getElementById('btnZIPwExcelWord').addEventListener('click', ()=> document.getElementById('btnZIP').click());
-document.getElementById('btnZIP').addEventListener('click', async ()=>{
-  const key = currentKey(); const arr = data[key] || [];
-  if(arr.length===0){ alert('No data'); return; }
-  showProgress(true,'Preparing ZIP...',5);
-  const zip = new JSZip();
-  // Excel
-  const out = arr.map(st=>{
-    const o = {Name: st.name, Sex: st.sex, Class: st._savedClass || classSelect.value, Year: st._savedYear || (yearSelect.value==='custom'?customYearEl.value:yearSelect.value), Total: st.total, Status: st.status, Position: st._position||''};
-    SUBJECT_KEYS.forEach(k=>{ o[`${k.toUpperCase()}_MARK`] = st[k]||0; o[`${k.toUpperCase()}_GRD`] = st[`${k}_grd`]||''; o[`${k.toUpperCase()}_RMK`] = st[`${k}_rmk`]||''; });
-    return o;
-  });
-  const ws = XLSX.utils.json_to_sheet(out);
-  const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, key);
-  const wbArray = XLSX.write(wb, { bookType:'xlsx', type:'array' });
-  zip.file(`${key}_results.xlsx`, wbArray);
+/* --- init on load --- */
+(function init(){
+  initYearOptions();
+  localStore = JSON.parse(localStorage.getItem(LOCAL_STORE) || '{}');
+})();
 
-  const folder = zip.folder('word_reports');
-  for(let i=0;i<arr.length;i++){
-    const blob = await docxLib.Packer.toBlob(buildDocxDocument(arr[i]));
-    const buf = await blob.arrayBuffer();
-    const safe = (arr[i].name||`student_${i+1}`).replaceAll(' ','_');
-    folder.file(`${safe}_report.docx`, buf);
-    showProgress(true, `Adding Word files... (${i+1}/${arr.length})`, 20 + Math.round((i+1)/arr.length * 70));
-    await new Promise(r=>setTimeout(r,20));
-  }
-
-  const zipBlob = await zip.generateAsync({ type:'blob' });
-  const url = URL.createObjectURL(zipBlob);
-  const a = document.createElement('a'); a.href = url; a.download = `${key}_reports.zip`; a.click();
-  setTimeout(()=>URL.revokeObjectURL(url),15000);
-  showProgress(false);
-});
-
-/* ---------------- Export button handlers ---------------- */
-document.getElementById('exportAllWord').addEventListener('click', async ()=>{
-  const key = currentKey(); const arr = data[key] || [];
-  if(arr.length===0){ alert('No data'); return; }
-  await exportWordMerged(arr, `${key}_reports.docx`);
-});
-document.getElementById('exportSelectedWord').addEventListener('click', async ()=>{
-  const key = currentKey(); const arr = data[key] || [];
-  const sel = Array.from(document.querySelectorAll('.rowCheck')).filter(c=>c.checked).map(c=>arr[Number(c.dataset.idx)]);
-  if(sel.length===0){ alert('Select students'); return; }
-  await exportWordMerged(sel, `${key}_selected_reports.docx`);
-});
-document.getElementById('exportEachWord').addEventListener('click', async ()=>{
-  const key = currentKey(); const arr = data[key] || [];
-  const sel = Array.from(document.querySelectorAll('.rowCheck')).filter(c=>c.checked).map(c=>arr[Number(c.dataset.idx)]);
-  if(sel.length===0){ alert('Select students'); return; }
-  await exportWordEach(sel);
-});
-document.getElementById('exportAllPDF').addEventListener('click', async ()=>{
-  const key = currentKey(); const arr = data[key] || [];
-  if(arr.length===0){ alert('No data'); return; }
-  await exportPdfMerged(arr, `${key}_reports.pdf`);
-});
-document.getElementById('exportSelectedPDF').addEventListener('click', async ()=>{
-  const key = currentKey(); const arr = data[key] || [];
-  const sel = Array.from(document.querySelectorAll('.rowCheck')).filter(c=>c.checked).map(c=>arr[Number(c.dataset.idx)]);
-  if(sel.length===0){ alert('Select students'); return; }
-  await exportPdfEach(sel);
-});
-
-/* ---------------- Finalize ---------------- */
-writeStorage(data);
-renderTable();
+/* hover buttons */
+$('goTop').addEventListener('click', ()=> window.scrollTo({top:0,behavior:'smooth'}));
+$('goBottom').addEventListener('click', ()=> window.scrollTo({top:document.body.scrollHeight,behavior:'smooth'}));
 
 </script>
 </body>
