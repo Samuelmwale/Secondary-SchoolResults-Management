@@ -206,13 +206,14 @@ th{background:#f3f7fb}
 const SUPABASE_URL = 'https://zyklccizjaticmtojhfx.supabase.co';
 const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inp5a2xjY2l6amF0aWNtdG9qaGZ4Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjAwOTE3ODQsImV4cCI6MjA3NTY2Nzc4NH0.FKRx_RnY6hMB-hsqs29hB71a_ZmG5vocSUdHT-m2fOg';
 
-const supabase = supabaseJs.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+const supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
 /* Constants */
 const SUBJECTS = ['eng','phy','agr','bio','che','chi','geo','mat','soc','his','bk'];
 const SUBJECT_LABELS = {eng:'English',phy:'Physics',agr:'Agriculture',bio:'Biology',che:'Chemistry',chi:'Chichewa',geo:'Geography',mat:'Mathematics',soc:'Social Studies',his:'History',bk:'Bible Knowledge'};
 const PASS_MARK = 40;
 const LOCAL_STORE = 'ssrms_local_v3';
+const AUTH_STORE = 'ssrms_auth_v1';
 const DEFAULT_PASSWORD = '4444'; // fallback if profiles.password not present
 const REACTIVATE_KEY = '9801'; // admin reactivation key (hidden)
 let settings = null;
@@ -221,6 +222,7 @@ let localStore = JSON.parse(localStorage.getItem(LOCAL_STORE) || '{}');
 let editing = null;
 let uploading = false;
 let statsChartInstance = null;
+let countdownIntervalId = null;
 
 /* short helpers */
 const $ = id => document.getElementById(id);
@@ -255,7 +257,7 @@ $('btnLogin').addEventListener('click', async ()=>{
     } else {
       if(pass !== DEFAULT_PASSWORD){ alert('Incorrect password (default password used)'); return; }
     }
-    currentProfile = data;
+    currentProfile = data; try{ localStorage.setItem(AUTH_STORE, JSON.stringify(currentProfile)); }catch(_){ }
     settings = (await supabase.from('settings').select('*').limit(1).maybeSingle()).data || { school:'[School]', address:'', subscription_period:'30', started_at: nowISO(), reactivation_key: REACTIVATE_KEY };
     $('schoolTitle').textContent = settings.school || '[School Name]';
     $('schoolAddress').textContent = settings.address || '[School Address]';
@@ -267,7 +269,7 @@ $('btnLogin').addEventListener('click', async ()=>{
   }catch(e){ console.error(e); alert('Login failed: '+e.message); }
 });
 
-$('btnLogout').addEventListener('click', ()=>{ currentProfile=null; $('app').classList.add('hidden'); $('viewer').classList.add('hidden'); $('authArea').classList.remove('hidden'); $('btnLogout').classList.add('hidden'); });
+$('btnLogout').addEventListener('click', ()=>{ currentProfile=null; try{ localStorage.removeItem(AUTH_STORE); }catch(_){} if(countdownIntervalId){ clearInterval(countdownIntervalId); countdownIntervalId=null; } $('app').classList.add('hidden'); $('viewer').classList.add('hidden'); $('authArea').classList.remove('hidden'); $('btnLogout').classList.add('hidden'); });
 
 /* --- subscription countdown --- */
 function remainingMs(){
@@ -279,7 +281,8 @@ function remainingMs(){
   return Math.max(0, exp - Date.now());
 }
 function startCountdown(){
-  setInterval(()=>{ const ms=remainingMs(); if(ms===Infinity) $('countdown').textContent='Subscription: Lifetime'; else if(ms<=0) $('countdown').textContent='Subscription: EXPIRED'; else { const t=Math.floor(ms/1000); const d=Math.floor(t/86400); let rem=t-d*86400; const h=Math.floor(rem/3600); rem-=h*3600; const m=Math.floor(rem/60); const s=rem-m*60; $('countdown').textContent = `Remaining: ${d}d ${h}h ${m}m ${s}s`; } },1000);
+  if(countdownIntervalId){ clearInterval(countdownIntervalId); }
+  countdownIntervalId = setInterval(()=>{ const ms=remainingMs(); if(ms===Infinity) $('countdown').textContent='Subscription: Lifetime'; else if(ms<=0) $('countdown').textContent='Subscription: EXPIRED'; else { const t=Math.floor(ms/1000); const d=Math.floor(t/86400); let rem=t-d*86400; const h=Math.floor(rem/3600); rem-=h*3600; const m=Math.floor(rem/60); const s=rem-m*60; $('countdown').textContent = `Remaining: ${d}d ${h}h ${m}m ${s}s`; } },1000);
 }
 
 /* --- selectors --- */
@@ -668,6 +671,27 @@ async function loadDataForSelection(){
 (function init(){
   initYearOptions();
   localStore = JSON.parse(localStorage.getItem(LOCAL_STORE) || '{}');
+  // Attempt to restore session
+  try{
+    const raw = localStorage.getItem(AUTH_STORE);
+    if(raw){
+      const profile = JSON.parse(raw);
+      if(profile && profile.name){
+        currentProfile = profile;
+        (async ()=>{
+          try{
+            settings = (await supabase.from('settings').select('*').limit(1).maybeSingle()).data || { school:'[School]', address:'', subscription_period:'30', started_at: nowISO(), reactivation_key: REACTIVATE_KEY };
+            $('schoolTitle').textContent = settings.school || '[School Name]';
+            $('schoolAddress').textContent = settings.address || '[School Address]';
+            $('authArea').classList.add('hidden'); $('app').classList.remove('hidden'); $('btnLogout').classList.remove('hidden');
+            $('roleBadge').textContent = `Role: ${currentProfile.role || 'user'}`;
+            startCountdown();
+            if(currentProfile.role === 'student'){ renderStudentOwnRecords(); } else { loadDataForSelection(); }
+          }catch(e){ console.warn('restore init', e.message); }
+        })();
+      }
+    }
+  }catch(_){ }
 })();
 
 /* hover buttons */
