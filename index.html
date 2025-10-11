@@ -7,6 +7,7 @@
 
 <!-- Libraries -->
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<script src="config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/xlsx/dist/xlsx.full.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.9.3/html2pdf.bundle.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/FileSaver.js/2.0.5/FileSaver.min.js"></script>
@@ -62,13 +63,14 @@ th{background:#f3f7fb}
 <div class="container" id="authArea">
   <h3 class="center-title">Register / Login</h3>
   <div class="row" style="justify-content:center;align-items:center">
-    <input id="userName" placeholder="Username (unique)" style="min-width:260px"/>
+    <input id="userEmail" placeholder="Email" style="min-width:260px"/>
+    <input id="userName" placeholder="Full name (optional)" style="min-width:220px"/>
     <input id="userPass" placeholder="Password" type="password" style="min-width:200px"/>
     <select id="userRole"><option value="student">Student</option><option value="teacher">Teacher</option><option value="admin">Admin</option></select>
     <button id="btnRegister" class="small">Register</button>
     <button id="btnLogin" class="small">Login</button>
   </div>
-  <div class="note">If profiles rows already exist without password column use default password <strong>4444</strong>. Admins: after login add passwords for users via Edit.</div>
+  <div class="note">Login uses Supabase Auth (email + password). Profiles are linked to your account.</div>
 </div>
 
 <!-- APP -->
@@ -202,11 +204,13 @@ th{background:#f3f7fb}
   Single-file version
 ---------------------------------*/
 
-/* Supabase credentials (yours) */
-const SUPABASE_URL = 'https://zyklccizjaticmtojhfx.supabase.co';
-const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inp5a2xjY2l6amF0aWNtdG9qaGZ4Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjAwOTE3ODQsImV4cCI6MjA3NTY2Nzc4NH0.FKRx_RnY6hMB-hsqs29hB71a_ZmG5vocSUdHT-m2fOg';
-
-const supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+/* Supabase credentials (loaded from config.js) */
+const APP_CONFIG = window.__APP_CONFIG__ || {};
+if(!APP_CONFIG.SUPABASE_URL || !APP_CONFIG.SUPABASE_ANON_KEY){
+  alert('Missing Supabase configuration. Create config.js from config.example.js');
+  throw new Error('Missing Supabase configuration');
+}
+const supabase = window.supabase.createClient(APP_CONFIG.SUPABASE_URL, APP_CONFIG.SUPABASE_ANON_KEY);
 
 /* Constants */
 const SUBJECTS = ['eng','phy','agr','bio','che','chi','geo','mat','soc','his','bk'];
@@ -214,10 +218,10 @@ const SUBJECT_LABELS = {eng:'English',phy:'Physics',agr:'Agriculture',bio:'Biolo
 const PASS_MARK = 40;
 const LOCAL_STORE = 'ssrms_local_v3';
 const AUTH_STORE = 'ssrms_auth_v1';
-const DEFAULT_PASSWORD = '4444'; // fallback if profiles.password not present
 const REACTIVATE_KEY = '9801'; // admin reactivation key (hidden)
 let settings = null;
 let currentProfile = null;
+let authUserId = null;
 let localStore = JSON.parse(localStorage.getItem(LOCAL_STORE) || '{}');
 let editing = null;
 let uploading = false;
@@ -230,34 +234,38 @@ function nowISO(){ return new Date().toISOString(); }
 function escapeHtml(s){ return String(s||'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;'); }
 function parseNum(v){ if(v===null||v===undefined) return null; const s=String(v).trim(); if(s==='' ) return null; if(['AB','ABS','ABSENT','A'].includes(s.toUpperCase())) return null; const cleaned = s.replace(/,/g,'').replace('%','').replace(/[^\d\.\-]/g,'').trim(); if(cleaned==='') return null; const n=Number(cleaned); return Number.isFinite(n) ? Math.round(n) : null; }
 
-/* --- UI wiring: register / login --- */
+/* --- UI wiring: register / login (Supabase Auth) --- */
 $('btnRegister').addEventListener('click', async ()=>{
+  const email = $('userEmail').value.trim();
   const name = $('userName').value.trim();
   const pass = $('userPass').value;
   const role = $('userRole').value;
-  if(!name || !pass){ alert('Enter username and password'); return; }
+  if(!email || !pass){ alert('Enter email and password'); return; }
   try{
-    const { data:existing } = await supabase.from('profiles').select('*').or(`name.eq.${name},email.eq.${name}`).limit(1).maybeSingle();
-    if(existing){ alert('User already exists'); return; }
-    await supabase.from('profiles').insert([{ name, password: pass, role, school:'', class:'', year:'', term:'', created_at: nowISO() }]);
-    alert('Registered. You can now login.');
+    const { data, error } = await supabase.auth.signUp({ email, password: pass });
+    if(error) throw error;
+    authUserId = data?.user?.id || null;
+    if(authUserId){
+      await supabase.from('profiles').upsert([{ auth_id: authUserId, name, email, role, school:'', class:'', year:'', term:'', created_at: nowISO() }], { onConflict: 'auth_id' });
+    }
+    alert('Registered. Please verify email (if enabled) and then login.');
   }catch(e){ console.error(e); alert('Register failed: '+e.message); }
 });
 
 $('btnLogin').addEventListener('click', async ()=>{
-  const name = $('userName').value.trim();
+  const email = $('userEmail').value.trim();
   const pass = $('userPass').value;
-  if(!name || !pass){ alert('Enter username and password'); return; }
+  if(!email || !pass){ alert('Enter email and password'); return; }
   try{
-    const { data } = await supabase.from('profiles').select('*').or(`name.eq.${name},email.eq.${name}`).limit(1).maybeSingle();
-    if(!data){ alert('User not found'); return; }
-    const remotePass = data.password;
-    if(remotePass !== undefined && remotePass !== null){
-      if(pass !== remotePass){ alert('Incorrect password'); return; }
-    } else {
-      if(pass !== DEFAULT_PASSWORD){ alert('Incorrect password (default password used)'); return; }
+    const { data, error } = await supabase.auth.signInWithPassword({ email, password: pass });
+    if(error) throw error;
+    authUserId = data?.user?.id || null;
+    let prof = (await supabase.from('profiles').select('*').eq('auth_id', authUserId).limit(1).maybeSingle()).data;
+    if(!prof){
+      await supabase.from('profiles').upsert([{ auth_id: authUserId, name: $('userName').value.trim(), email, role:'student', created_at: nowISO() }], { onConflict: 'auth_id' });
+      prof = (await supabase.from('profiles').select('*').eq('auth_id', authUserId).limit(1).maybeSingle()).data;
     }
-    currentProfile = data; try{ localStorage.setItem(AUTH_STORE, JSON.stringify(currentProfile)); }catch(_){ }
+    currentProfile = prof; try{ localStorage.setItem(AUTH_STORE, JSON.stringify(currentProfile)); }catch(_){ }
     settings = (await supabase.from('settings').select('*').limit(1).maybeSingle()).data || { school:'[School]', address:'', subscription_period:'30', started_at: nowISO(), reactivation_key: REACTIVATE_KEY };
     $('schoolTitle').textContent = settings.school || '[School Name]';
     $('schoolAddress').textContent = settings.address || '[School Address]';
@@ -266,10 +274,10 @@ $('btnLogin').addEventListener('click', async ()=>{
     startCountdown();
     initYearOptions();
     if(currentProfile.role === 'student'){ renderStudentOwnRecords(); } else { loadDataForSelection(); }
-  }catch(e){ console.error(e); alert('Login failed: '+e.message); }
+  }catch(e){ console.error(e); alert('Login failed: '+(e.message||'Unknown error')); }
 });
 
-$('btnLogout').addEventListener('click', ()=>{ currentProfile=null; try{ localStorage.removeItem(AUTH_STORE); }catch(_){} if(countdownIntervalId){ clearInterval(countdownIntervalId); countdownIntervalId=null; } $('app').classList.add('hidden'); $('viewer').classList.add('hidden'); $('authArea').classList.remove('hidden'); $('btnLogout').classList.add('hidden'); });
+$('btnLogout').addEventListener('click', async ()=>{ try{ await supabase.auth.signOut(); }catch(_){} currentProfile=null; authUserId=null; try{ localStorage.removeItem(AUTH_STORE); }catch(_){} if(countdownIntervalId){ clearInterval(countdownIntervalId); countdownIntervalId=null; } $('app').classList.add('hidden'); $('viewer').classList.add('hidden'); $('authArea').classList.remove('hidden'); $('btnLogout').classList.add('hidden'); });
 
 /* --- subscription countdown --- */
 function remainingMs(){
@@ -343,16 +351,28 @@ async function handleUpload(replace=false){
     }
 
     localStore[key] = localStore[key] || [];
+    // Build name->auth_id map to set student_id
+    let nameToAuthId = {};
+    if(navigator.onLine){
+      try{
+        const uniqueNames = Array.from(new Set(rows.map(r=> String(r[nameHdr]||'').trim()).filter(Boolean)));
+        if(uniqueNames.length){
+          const { data: profRows } = await supabase.from('profiles').select('name,auth_id').in('name', uniqueNames);
+          (profRows||[]).forEach(pr=>{ if(pr.name && pr.auth_id) nameToAuthId[String(pr.name).trim()] = pr.auth_id; });
+        }
+      }catch(e){ console.warn('name map', e.message); }
+    }
     let imported=0;
     for(const r of rows){
       const name = r[nameHdr] || '';
       if(!name || String(name).trim()==='') continue;
-      const s = { name:String(name).trim(), sex: sexHdr? String(r[sexHdr]).slice(0,1).toUpperCase() : '', _savedClass: classHdr? String(r[classHdr]) : cls, _savedYear: yearHdr? String(r[yearHdr]) : yr, _savedTerm: termHdr? String(r[termHdr]) : term, _marks:{} };
+      const trimmedName = String(name).trim();
+      const s = { name: trimmedName, sex: sexHdr? String(r[sexHdr]).slice(0,1).toUpperCase() : '', _savedClass: classHdr? String(r[classHdr]) : cls, _savedYear: yearHdr? String(r[yearHdr]) : yr, _savedTerm: termHdr? String(r[termHdr]) : term, _marks:{}, _student_id: nameToAuthId[trimmedName] || null };
       for(const sub of Object.keys(subjMap)){ s._marks[sub] = parseNum(r[subjMap[sub]]); }
       localStore[key].push(s); imported++;
       if(navigator.onLine && (currentProfile.role==='admin' || currentProfile.role==='teacher')){
         try{
-          const ins = await supabase.from('students').insert([{ name:s.name, sex:s.sex, class:s._savedClass, year:s._savedYear, term:s._savedTerm, eng:s._marks.eng, phy:s._marks.phy, agr:s._marks.agr, bio:s._marks.bio, che:s._marks.che, chi:s._marks.chi, geo:s._marks.geo, mat:s._marks.mat, soc:s._marks.soc, his:s._marks.his, bk:s._marks.bk }]).select('id').maybeSingle();
+          const ins = await supabase.from('students').insert([{ student_id: s._student_id, name:s.name, sex:s.sex, class:s._savedClass, year:s._savedYear, term:s._savedTerm, eng:s._marks.eng, phy:s._marks.phy, agr:s._marks.agr, bio:s._marks.bio, che:s._marks.che, chi:s._marks.chi, geo:s._marks.geo, mat:s._marks.mat, soc:s._marks.soc, his:s._marks.his, bk:s._marks.bk }]).select('id').maybeSingle();
           if(ins && ins.data && ins.data.id) s._id = ins.data.id;
         }catch(e){ console.warn('remote insert', e.message); }
       }
@@ -377,7 +397,8 @@ $('btnAdd').addEventListener('click', async ()=>{
   localStore[key] = localStore[key] || []; localStore[key].push(s); localStorage.setItem(LOCAL_STORE, JSON.stringify(localStore));
   if(navigator.onLine && (currentProfile.role==='admin' || currentProfile.role==='teacher')){
     try{
-      const ins = await supabase.from('students').insert([{ name:s.name, sex:s.sex, class:s._savedClass, year:s._savedYear, term:s._savedTerm, eng:s._marks.eng, phy:s._marks.phy, agr:s._marks.agr, bio:s._marks.bio, che:s._marks.che, chi:s._marks.chi, geo:s._marks.geo, mat:s._marks.mat, soc:s._marks.soc, his:s._marks.his, bk:s._marks.bk }]).select('id').maybeSingle();
+      let mappedId = null; try{ const r = await supabase.from('profiles').select('auth_id').eq('name', s.name).limit(1).maybeSingle(); mappedId = r?.data?.auth_id || null; }catch(_){}
+      const ins = await supabase.from('students').insert([{ student_id: mappedId, name:s.name, sex:s.sex, class:s._savedClass, year:s._savedYear, term:s._savedTerm, eng:s._marks.eng, phy:s._marks.phy, agr:s._marks.agr, bio:s._marks.bio, che:s._marks.che, chi:s._marks.chi, geo:s._marks.geo, mat:s._marks.mat, soc:s._marks.soc, his:s._marks.his, bk:s._marks.bk }]).select('id').maybeSingle();
       if(ins && ins.data && ins.data.id) s._id = ins.data.id;
     }catch(e){ console.warn('sync add', e.message); }
   }
@@ -463,7 +484,7 @@ function renderTableForKey(key){
 /* --- edit/remove handlers --- */
 document.querySelector('#mainTable tbody').addEventListener('click', async (e)=>{
   const ed = e.target.closest('button.editBtn'); if(ed){ openEditModal(Number(ed.dataset.idx)); return; }
-  const rm = e.target.closest('button.rmBtn'); if(rm){ const idx=Number(rm.dataset.idx); const key = `${$('selClass').value}__${$('selYear').value}__${$('selTerm').value}`; if(!confirm('Remove student?')) return; const arr = localStore[key]||[]; const rec = arr[idx]; arr.splice(idx,1); localStorage.setItem(LOCAL_STORE, JSON.stringify(localStore)); if(navigator.onLine){ try{ if(rec._id){ await supabase.from('students').delete().eq('id', rec._id); } else { await supabase.from('students').delete().match({ name: rec.name, class: rec._savedClass, year: rec._savedYear, term: rec._savedTerm }); } }catch(e){ console.warn(e.message); } } computeKeyAndRender(key); }
+  const rm = e.target.closest('button.rmBtn'); if(rm){ const idx=Number(rm.dataset.idx); const key = `${$('selClass').value}__${$('selYear').value}__${$('selTerm').value}`; if(!confirm('Remove student?')) return; const arr = localStore[key]||[]; const rec = arr[idx]; arr.splice(idx,1); localStorage.setItem(LOCAL_STORE, JSON.stringify(localStore)); if(navigator.onLine){ try{ if(rec._id){ await supabase.from('students').delete().eq('id', rec._id); } else { const match = { class: rec._savedClass, year: rec._savedYear, term: rec._savedTerm, name: rec.name }; if(rec._student_id) match.student_id = rec._student_id; await supabase.from('students').delete().match(match); } }catch(e){ console.warn(e.message); } } computeKeyAndRender(key); }
 });
 
 function openEditModal(idx){
@@ -643,10 +664,11 @@ async function renderStudentOwnRecords(){
   const key = `${cls}__${yr}__${term}`;
   if(navigator.onLine){
     try{
-      const { data } = await supabase.from('students').select('*').eq('name', currentProfile.name).eq('class', cls).eq('year', yr).eq('term', term).limit(1);
+      const uid = authUserId || (await supabase.auth.getUser()).data?.user?.id || null;
+      const { data } = await supabase.from('students').select('*').eq('student_id', uid).eq('class', cls).eq('year', yr).eq('term', term).limit(1);
       if(!data || data.length===0){ computeKeyAndRender(key); return; }
       const s = data[0];
-      localStore[key] = [{ _id:s.id, name:s.name, sex:s.sex, _savedClass:s.class, _savedYear:s.year, _savedTerm:s.term, _marks:{ eng:s.eng, phy:s.phy, agr:s.agr, bio:s.bio, che:s.che, chi:s.chi, geo:s.geo, mat:s.mat, soc:s.soc, his:s.his, bk:s.bk }, _teacherNotes: s.teacher_notes || '' }];
+      localStore[key] = [{ _id:s.id, _student_id:s.student_id||null, name:s.name, sex:s.sex, _savedClass:s.class, _savedYear:s.year, _savedTerm:s.term, _marks:{ eng:s.eng, phy:s.phy, agr:s.agr, bio:s.bio, che:s.che, chi:s.chi, geo:s.geo, mat:s.mat, soc:s.soc, his:s.his, bk:s.bk }, _teacherNotes: s.teacher_notes || '' }];
       localStorage.setItem(LOCAL_STORE, JSON.stringify(localStore));
       computeKeyAndRender(key); return;
     }catch(e){ console.warn(e.message); }
@@ -661,7 +683,7 @@ async function loadDataForSelection(){
   if(navigator.onLine && (currentProfile.role==='admin' || currentProfile.role==='teacher')){
     try{
       const { data } = await supabase.from('students').select('*').eq('class', cls).eq('year', yr).eq('term', term);
-      if(data){ localStore[key] = (data||[]).map(s=>({ _id:s.id, name:s.name, sex:s.sex, _savedClass:s.class, _savedYear:s.year, _savedTerm:s.term, _marks:{ eng:s.eng, phy:s.phy, agr:s.agr, bio:s.bio, che:s.che, chi:s.chi, geo:s.geo, mat:s.mat, soc:s.soc, his:s.his, bk:s.bk }, _teacherNotes: s.teacher_notes||'' })); localStorage.setItem(LOCAL_STORE, JSON.stringify(localStore)); }
+      if(data){ localStore[key] = (data||[]).map(s=>({ _id:s.id, _student_id:s.student_id||null, name:s.name, sex:s.sex, _savedClass:s.class, _savedYear:s.year, _savedTerm:s.term, _marks:{ eng:s.eng, phy:s.phy, agr:s.agr, bio:s.bio, che:s.che, chi:s.chi, geo:s.geo, mat:s.mat, soc:s.soc, his:s.his, bk:s.bk }, _teacherNotes: s.teacher_notes||'' })); localStorage.setItem(LOCAL_STORE, JSON.stringify(localStore)); }
     }catch(e){ console.warn('load remote', e.message); }
   }
   computeKeyAndRender(key);
@@ -671,27 +693,29 @@ async function loadDataForSelection(){
 (function init(){
   initYearOptions();
   localStore = JSON.parse(localStorage.getItem(LOCAL_STORE) || '{}');
-  // Attempt to restore session
-  try{
-    const raw = localStorage.getItem(AUTH_STORE);
-    if(raw){
-      const profile = JSON.parse(raw);
-      if(profile && profile.name){
-        currentProfile = profile;
-        (async ()=>{
-          try{
-            settings = (await supabase.from('settings').select('*').limit(1).maybeSingle()).data || { school:'[School]', address:'', subscription_period:'30', started_at: nowISO(), reactivation_key: REACTIVATE_KEY };
-            $('schoolTitle').textContent = settings.school || '[School Name]';
-            $('schoolAddress').textContent = settings.address || '[School Address]';
-            $('authArea').classList.add('hidden'); $('app').classList.remove('hidden'); $('btnLogout').classList.remove('hidden');
-            $('roleBadge').textContent = `Role: ${currentProfile.role || 'user'}`;
-            startCountdown();
-            if(currentProfile.role === 'student'){ renderStudentOwnRecords(); } else { loadDataForSelection(); }
-          }catch(e){ console.warn('restore init', e.message); }
-        })();
+  // Attempt to restore session from Supabase Auth
+  (async ()=>{
+    try{
+      const { data: userData } = await supabase.auth.getUser();
+      const user = userData?.user || null;
+      if(user){
+        authUserId = user.id;
+        let prof = (await supabase.from('profiles').select('*').eq('auth_id', authUserId).limit(1).maybeSingle()).data;
+        if(!prof){
+          await supabase.from('profiles').upsert([{ auth_id: authUserId, name:'', email:user.email||'', role:'student', created_at: nowISO() }], { onConflict: 'auth_id' });
+          prof = (await supabase.from('profiles').select('*').eq('auth_id', authUserId).limit(1).maybeSingle()).data;
+        }
+        currentProfile = prof; try{ localStorage.setItem(AUTH_STORE, JSON.stringify(currentProfile)); }catch(_){ }
+        settings = (await supabase.from('settings').select('*').limit(1).maybeSingle()).data || { school:'[School]', address:'', subscription_period:'30', started_at: nowISO(), reactivation_key: REACTIVATE_KEY };
+        $('schoolTitle').textContent = settings.school || '[School Name]';
+        $('schoolAddress').textContent = settings.address || '[School Address]';
+        $('authArea').classList.add('hidden'); $('app').classList.remove('hidden'); $('btnLogout').classList.remove('hidden');
+        $('roleBadge').textContent = `Role: ${currentProfile.role || 'user'}`;
+        startCountdown();
+        if(currentProfile.role === 'student'){ renderStudentOwnRecords(); } else { loadDataForSelection(); }
       }
-    }
-  }catch(_){ }
+    }catch(e){ console.warn('restore init', e.message); }
+  })();
 })();
 
 /* hover buttons */
